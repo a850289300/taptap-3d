@@ -808,7 +808,9 @@
     { text: '点「出发摆摊」，今晚的目标是攒到一百万', scr: ['scHome', 'scPick'],
       sel: '#btnGo', lock: true, done: function () { return tutScreen() !== 'scHome'; } },
     { text: '按住屏幕蹬车，左右切道躲开逆行的车', scr: ['scRide'],
-      sel: null, place: 'top', done: function (S) { return tutScreen() !== 'scRide'; } },
+      // 骑车这一屏的关键可点东西就是「按住加速」，也要高亮出来；但不能 lock（需要按住）
+      sel: '#btnBoost', place: 'top',
+      done: function () { return tutScreen() === 'scServe'; } },
     { text: '点一道菜下锅：炒饭最简单，鱿鱼最贵', scr: ['scServe'],
       sel: '#shelf', lock: true, done: function (S, D) { return !!(D && D.dish); } },
     { text: '点「颠锅」翻炒，熟度进绿区就点「出锅」上桌', scr: ['scServe'],
@@ -829,9 +831,14 @@
       sel: '#seasonRow .sc-chili',   // 高亮的是真正能点的「辣」按钮，不是那行文字（文字 pointer-events:none，点了穿透到 canvas）
       // 锅空着/刚上完菜时撒料架是收起的，此时高亮改指客人气泡（这一步本来就是教你读气泡小字）
       selFn: function (D) {
-        var c = document.querySelector('#seasonRow .sc-chili');
-        var vis = !!(c && c.getBoundingClientRect().width > 4 && (!c.closest('.screen') || !c.closest('.screen').classList.contains('hide')));
-        return vis ? '#seasonRow .sc-chili' : '#orderBubble';
+        // 撒料架只在“锅里有菜”时出现；锅空着、也没客人时，往下一层退：气泡 → 菜品栏。
+        // 不这样退就会“这一步一个框都不出”（用户手机上就是这个感受）。
+        var cand = ['#seasonRow .sc-chili', '#orderBubble'];
+        for (var i = 0; i < cand.length; i++) {
+          var c = document.querySelector(cand[i]);
+          if (c && c.getBoundingClientRect().width > 4 && (!c.closest('.screen') || !c.closest('.screen').classList.contains('hide'))) return cand[i];
+        }
+        return '#shelf';
       },
       textFn: function (D) {
         if (!D || !D.dish) return '看气泡里的小字：辣度对得上就给小费，弄错扣钱；顶上红条涨满巡检就上门';
@@ -909,6 +916,8 @@
       if (tutHL && !live && tutHL.classList) tutHL.classList.remove('tut-hl');
       return;
     }
+    // 目标被屏幕边缘切掉一半时先不画：刹幕动画/进场位移那几帧里，框会在屏幕上猛跳一下
+    if (r.top < -1 || r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) { tutSpotOff(); return; }
     var pad = 7;
     spotEl.style.display = 'block';
     spotEl.style.left = (r.left - pad) + 'px';
@@ -944,6 +953,16 @@
     if (st && st.enter) { try { st.enter(S, global.Game && global.Game.day ? global.Game.day() : null); } catch (e) {} }
     var n = $('tutTip');
     if (!n) return;
+    // 先无条件刷新序号和文案（哪怕这一步不属于当前屏幕）。
+    // 之前先做屏幕过滤再更新文字，导致“换屏后气泡回来了，但文字和 1/7 还停在上一步”。
+    var t = $('tutText');
+    if (t) {
+      var Dt0 = global.Game && global.Game.__D ? global.Game.__D() : null;
+      var tt0 = st.text;
+      if (st.textFn) { try { tt0 = st.textFn(Dt0) || tt0; } catch (e) {} }
+      txt(t, tt0);
+    }
+    var ctr = $('tutStepN'); if (ctr) ctr.textContent = (tutI + 1) + '/' + TUT.length;
     // 只在这一步对应的屏幕显示气泡：之前玩家在第 9 步顺手点开“升级装备”，
     // 教程气泡会盖在升级弹窗上（看起来像坏了），还顺手保持 tut-lock
     if (st.scr && tutScreen() && st.scr.indexOf(tutScreen()) < 0) {
@@ -959,15 +978,6 @@
     n.classList.remove('hide');
     // ride/chase 时气泡默认贴在底部“按住加速”上方，正好盖住车头和前路：这几步挪到顶上
     n.classList.toggle('top', !!st.place);
-    var t = $('tutText');
-    if (t) {
-      // 文案可以跟当前状态变：第 4 步若已经能出锅，就不该还在教“点顚锅翻炒”
-      var Dt = global.Game && global.Game.__D ? global.Game.__D() : null;
-      var tt = st.text;
-      if (st.textFn) { try { tt = st.textFn(Dt) || tt; } catch (e) {} }
-      txt(t, tt);
-    }
-    var c = $('tutStepN'); if (c) c.textContent = (tutI + 1) + '/' + TUT.length;
     if (tutHL) tutHL.classList.remove('tut-hl');
     tutHL = null;
     tutClickOK = false;
@@ -1017,12 +1027,9 @@
       var scNow = tutScreen();
       if (scNow !== tutScrSeen) {
         tutScrSeen = scNow;
-        var tipN = $('tutTip');
-        if (tipN) {
-          var okScr = !st.scr || !scNow || st.scr.indexOf(scNow) >= 0;
-          tipN.classList.toggle('hide', !okScr);
-          if (!okScr) tutLock(false);
-        }
+        // 换屏了：整步重渲（文字/序号/高亮/锁一起对齐）。
+        // 以前只切气泡的 hide，结果骑车屏上气泡回来了、文字还写着上一步、1/7 也没动。
+        tutRender(S);
       }
     }
     // 锁定步骤的维护：
@@ -1041,6 +1048,7 @@
     if (doDom && st.sel) {
       var liveSel = stepSel(st, D);
       var live = liveSel ? document.querySelector(liveSel) : null;
+      tutSelNow = liveSel;
       if (live && live !== tutHL) {
         if (tutHL) tutHL.classList.remove('tut-hl');
         live.classList.add('tut-hl'); tutHL = live;
