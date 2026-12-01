@@ -421,7 +421,18 @@ d14 23单 ¥91,492 → 存301,601（deco3）
 - 构建 2576.8KB → zip 1089.3KB → `package_id 668380`；QR `taptap-test-qr-668380.png`。
 - 主包位仍 627668，线上 V-20261126 未变。
 
+### 2026-12-02 教程 7 步全量复验 + 收尾（提交 a4e9aca，**未上传**）
+
+重跑 `.run/tut-full.mjs`（完整 7 步）+ `.run/tut-ride.mjs`（骑车屏单独跑），结论与修正：
+
+- 7 步文案、序号、屏幕归属全部对得上；0 `#btnGo` · 1 `#btnBoost` · 2 `#shelf` · 3 `#btnToss`/`#btnPlate` · 4 辣椒/气泡/巡检条 · 5 `#btnPack` · 6 `#btnNext` 均为 LIVE 且坐标正确；教程结束后 `spot:null`、`done:true`、`ERRS []`。
+- 第 4 步回退链改为 **辣椒 → 气泡 → `#patrolBig`（顶上巡检条）→ `#shelf`**。锅空+没客人时原来退到菜架，和“顶上红条涨满就上门”文案不符；巡检条永远在，指它更对。
+- `bindHold` / 收摊 / 拖动三处 `setPointerCapture` 全部包 `try`（新 `capPtr()`）。义测里它抛过 `No active pointer with the given id`，一旦抛出会打断整个 pointerdown，“按住加速/收摊”就直接失效。
+- `tutClear()` 里清 `tutSpotInfo`，教程结束后 `__tut()` 不再报幽灵高亮。
+- 复验后构建 **2577.3KB**。**本轮只到本地 + git，没有重新上传包**；手机上现在跑的还是 668380（不含上面 4 条收尾）。
+
 ## 待定 / 下一步
+
 
 - ~~**P0 横屏收口**~~ 已完成（2026-12-01）：删竖屏 CSS + `#rotMask` + orientation lock。
 - ~~**P0 浮字分区**~~ 已完成（`LANE` 四条带，排队向下）。
