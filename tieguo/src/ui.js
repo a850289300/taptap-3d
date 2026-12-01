@@ -831,9 +831,10 @@
       sel: '#seasonRow .sc-chili',   // 高亮的是真正能点的「辣」按钮，不是那行文字（文字 pointer-events:none，点了穿透到 canvas）
       // 锅空着/刚上完菜时撒料架是收起的，此时高亮改指客人气泡（这一步本来就是教你读气泡小字）
       selFn: function (D) {
-        // 撒料架只在“锅里有菜”时出现；锅空着、也没客人时，往下一层退：气泡 → 菜品栏。
-        // 不这样退就会“这一步一个框都不出”（用户手机上就是这个感受）。
-        var cand = ['#seasonRow .sc-chili', '#orderBubble'];
+        // 撒料架只在“锅里有菜”时出现；锅空着、也没客人时，往下一层退：
+        // 气泡 → 顶上巡检条 → 菜品栏。不这样退就会出现“这一步一个框都不出”。
+        // 巡检条永远在，且这一步文字本来就提到“顶上红条”，指它比指菜架更对得上。
+        var cand = ['#seasonRow .sc-chili', '#orderBubble', '#patrolBig'];
         for (var i = 0; i < cand.length; i++) {
           var c = document.querySelector(cand[i]);
           if (c && c.getBoundingClientRect().width > 4 && (!c.closest('.screen') || !c.closest('.screen').classList.contains('hide'))) return cand[i];
@@ -933,6 +934,7 @@
   }
   function tutClear() {
     if (tutHL) { tutHL.classList.remove('tut-hl'); tutHL = null; }
+    tutSpotInfo = null;   // 教程结束后 __tut() 不该再报一个“还在高亮”的幽灵位置
     tutSpotOff();
     tutLock(false);
   }
@@ -1980,10 +1982,16 @@
   }
 
   /* ---------------------------------------------------------------- 输入 */
+  /* 捕获指针：某些浏览器/合成事件下会抛 “No active pointer with the given id”
+     （已义测试里就报过）。抛出去会打断整个 pointerdown 回调，导致“按住加速/收摊”整个失效，所以包起来。 */
+  function capPtr(node, id) {
+    try { node.setPointerCapture && node.setPointerCapture(id); } catch (e) {}
+  }
+
   function bindHold(node, on, off) {
     node.addEventListener('pointerdown', function (e) {
       if (e.target.closest && e.target.closest('button')) return;
-      node.setPointerCapture && node.setPointerCapture(e.pointerId);
+      capPtr(node, e.pointerId);
       on();
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
@@ -2185,7 +2193,7 @@
     var packBtn = $('btnPack');
     packBtn.addEventListener('pointerdown', function (e) {
       e.preventDefault();
-      packBtn.setPointerCapture && packBtn.setPointerCapture(e.pointerId);
+      packBtn.setPointerCapture && capPtr(packBtn, e.pointerId);
       G.holdPack(true);
     });
     ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (ev) {
@@ -2255,7 +2263,7 @@
       tr.addEventListener('pointerdown', function (e) {
         e.preventDefault(); e.stopPropagation();
         dragging = true;
-        tr.setPointerCapture && tr.setPointerCapture(e.pointerId);
+        tr.setPointerCapture && capPtr(tr, e.pointerId);
         applyY(e.clientY);
       });
       tr.addEventListener('pointermove', function (e) {
