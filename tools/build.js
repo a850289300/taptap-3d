@@ -34,5 +34,7 @@ for (const f of FILES) {
   html = html.replace(tag, `<script>\n/* ${f} */\n${code}\n</script>`);
 }
 const dest = path.join(out, 'index.html');
-fs.writeFileSync(dest, html, 'utf8');
+// 构建时间戳：手机上拍图诊断时能一眼看出跑的是哪一版（缓存/错包一目了然）
+const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+fs.writeFileSync(dest, html.replace(/__BUILD_STAMP__/g, stamp), 'utf8');
 console.log('built:', dest, (fs.statSync(dest).size / 1024).toFixed(1) + 'KB');

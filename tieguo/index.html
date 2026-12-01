@@ -1686,6 +1686,7 @@ body.fx-off .tut-hl::after{animation:none!important}
    ?diag=1 打开左下角诊断条（scene / draw calls / 缓冲区尺寸 / dpr）。 */
 (function () {
   var diagOn = /[?&]diag=1/.test(location.search);
+  var BUILD = '__BUILD_STAMP__';
   var dg = null;
   function diagEl() {
     if (!dg) {
@@ -1731,7 +1732,7 @@ body.fx-off .tut-hl::after{animation:none!important}
       diagEl().textContent = 'scene=' + (d ? d.active : '?') + ' src=' + (d ? d.scene : '?') + ' calls=' + (d ? d.calls : '?')
         + ' tris=' + (d ? d.tris : '?') + ' kids=' + (d ? d.kids : '?') + '\nbuf=' + (c ? c.width + 'x' + c.height : 'none')
         + ' css=' + innerWidth + 'x' + innerHeight + ' dpr=' + ((window.devicePixelRatio || 1).toFixed(2))
-        + ' cam=' + (d && d.cam ? d.cam.join(',') : '?') + ' q=' + (d ? d.quality : '?');
+        + ' cam=' + (d && d.cam ? d.cam.join(',') : '?') + ' q=' + (d ? d.quality : '?') + '\nb=' + BUILD;
     } catch (e) {}
   }, 400);
 })();
