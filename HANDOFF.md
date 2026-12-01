@@ -368,6 +368,35 @@ d14 23单 ¥91,492 → 存301,601（deco3）
 2. 真机未测：低端安卓帧率、火候阀竖向拖拽跟手度、出锅按钮触控区。
 3. TapTap 激励视频/插屏在真机的回调未验（排行榜云函数已验证）。
 
+
+### 2026-12-01 教程引导修复（包 668183）
+
+用户真机反馈：教程高亮区域完全不对。定位到 3 个真 bug：
+
+1. `tutRender` 的「本步不在当前屏幕」早退分支只藏了气泡，**没收拾上一步的聚光洞**，
+   于是框会钉在上一个屏幕的坐标上（骑车/选夜市屏上出现属于首页按钮的框）。
+   修：早退分支里一并 `tutSpotOff()` + 摘 `.tut-hl`。
+2. 第 1/2 步的 done() 用 `curPhase()`（= `lastPhase`，只由 `showPhase` 写），
+   在 pick/ride 屏上不可靠；改成用 DOM 事实 `tutScreen() !== "scHome"/"scRide"`。
+3. 第 3 步高亮恒为 `#btnToss`，即使文案已变成「点出锅」；第 4 步高亮 `#seasonRow .sc-chili`
+   在锅空/撒料架收起时是 0×0（不出洞）。
+   修：新增 `selFn`（`stepSel()` 统一解析），出锅就绪改指 `#btnPlate`，撒料收起改指 `#orderBubble`。
+
+另外加了防呆：`tutSpot()` 只在目标**真的在屏上**时才出洞——
+`offsetParent`/`.hide` 祖先检查 + 中心点 `elementFromPoint` 命中「另一块可见屏幕」即判定被遮挡。
+
+### 诊断能力（真机无控制台）
+
+- 主循环包 `frameSafe()`：第一帧异常在屏幕上出红条（`frame: 堆栈`），init/脚本错误同样上屏。
+- **左上角连点 5 下**开关诊断条：`scene/src/calls/tris/kids/buf/css/dpr/cam/q/构建时间戳`。
+- 也支持 `index.html?diag=1`。
+
+### 出包
+
+- 构建 2575.7KB → zip 1088.6KB → `upload-h5-package` → **package_id 668183**。
+- 二维码：`test-qr-code --data {"package_id":668183}` → `taptap-test-qr-668183.png`（**不需要绑版本**）。
+- 主包位仍 `627668`；线上 `V-20261126`；草稿 `V-20261127` 未动。
+
 ## 待定 / 下一步
 
 - ~~**P0 横屏收口**~~ 已完成（2026-12-01）：删竖屏 CSS + `#rotMask` + orientation lock。
