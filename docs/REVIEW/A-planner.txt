@@ -1,0 +1,95 @@
+已读完 `tieguo/src/game.js`（1940 行）、`ui.js` 关键段、`docs/NUM-RUN.md`。以下是结论。
+
+---
+
+# 一、量化打分
+
+| 维度 | 分 | 一句话理由 |
+|---|---|---|
+| 核心循环 | 6 | ride→setup→serve→alert→chase→result 六个阶段齐全，但 serve 段没有失败可能（见下） |
+| 爽感/反馈 | 6 | 震屏/震动/飘字/`SFX.sfx`/`World.camKick` 已铺满，但**没有一次"高光时刻"**（最高反馈只有 `comboMult` 的 ×1.6） |
+| 内容量 | 4 | 12 道菜只差 `base/win/heat` 三列数，12 级升级全是乘数，6 个夜间事件全是 `mods` 加减 |
+| 成长感 | 5 | 升级可见（`UP` 有 `tier` 车名），但升级不带来新动词，只有更大的数 |
+| 重玩价值 | 4 | 每次开局的决定性输入恒定，30 单是同一个脚本 |
+| 上手难度 | 8 | 教程 11 步（`ui.js:946` TUT）＋`tutSafe()` 三层保护，对新手极友好 |
+| 美术表现 | 7 | `art.js` 3031 行程序化建模，无外部资源却有人有街 |
+| 变现潜力 | 5 | 广告点已有 5 个（`adBurnRescue`/`adDouble`/`adBoost`/`adTrafficNow`/`adPatience`），但缺少"差一点就成"的渴望 |
+| **综合** | **5.6** | 完整的壳，缺的是壳里的不确定性 |
+
+---
+
+# 二、单调的根因（代码证据）
+
+**1) 每单有效决策点 = 2 个，且都被系统替你做了**
+
+```
+game.js:90  rollDish()  加权随机指定菜 → 你没有选菜权（只有 match 送上门的）
+game.js:99  rollWant()  辣度 3 档（42%/43%/15%）+ 35% 加料 → 全部 6 种需求
+```
+玩家动作是"**读一个数字 → 点 N 下辣椒**"，是照抄不是判断。第 3 个"决策"是火候（`setHeat` game.js:639），但 `stir()` game.js:686 这样写：
+
+```js
+D.doneness = Math.min(D.doneness + gain, band()[1]);
+```
+`band()[1]` 就是绿区顶。**点击颠锅不仅不会过火，还会把已经过火的熟度拽回绿区**（`doneness=95 > band[1]=94` 时 `min` 取 94）。配上 `plate()` game.js:761 的满分公式（`doneScore=50` 必中、`stirScore=30` 点 8 下、`speedScore=20` 立刻出锅），**score=100 是保底**。原本设计的"对准绿区"技能判定 `judgeWin()` game.js:658 现在是死代码，只在 game.js:1927 导出给 QA。
+
+**2) serve 阶段无失败可能**
+
+```js
+game.js:962  spawnCustomer(): if (D.queue.length >= 1) return;   // 永远只有 1 位
+game.js:1008 customerTick():   if (i > 0) D.queue[i].left -= dt; // 队首不倒计时
+```
+→ `CFG.patience=24` 是死参数，`D.lost` 恒为 0，`S.rep -1` 永不触发。玩家唯一的压力是巡查条。
+
+**3) 方差 = 0**
+
+`D.beat` game.js:1674 每帧算鼓点，**没有任何代码消费它**（节奏玩法没接上）。`roadCheck()` game.js:1613-1619 里 `var kind = 'pad'` 写死，障碍物被删干净，`D.dodge` 永远是 0 —— 但它仍出现在结算页 game.js:1143。一局里三次"随机"（`rushAt`、`wind`、`rollEvent`）全部只乘系数，不改变你的操作。
+
+**4) 失败没有损失感**
+
+`caughtAtStall()` game.js:1094：`fine = takings * fineRate`（40%~62%），带走 40%~60%。NUM-RUN 已实测贪心策略被抓仍带走 ~5000/天 —— **被抓比提前收摊划算，直接架空了 chase 玩法**。
+
+**结论：一局 = `中火 → 点 8 下 → 出锅 → 洗锅 → 扫垃圾` 重复 38 次（NUM-RUN 实测 38~40 单/200s），中间插一次 8 秒收摊 + 18m 追逐。**
+
+---
+
+# 三、10 个方案（内容量 / 爽感 / 工时）
+
+| # | 玩法 | 玩家感受变化 | 改哪里 / 行数 | 内容 | 爽 | 工时 |
+|---|---|---|---|---|---|---|
+| 1 | **恢复 2~3 人排队 + 队首倒计时** | 从"无压力"变成"手忙脚乱"，剪枝决策：先做谁 | `spawnCustomer` game.js:962 的 `>=1` → `>=3`；`customerTick` game.js:1008 删掉 `if (i>0)`；`patrolPerWait` 已存在 | 中 | 高 | 3h / 20 行 |
+| 2 | **颠锅接鼓点** | 8 下从"数数"变成节奏连击，押中→熟成 ×1.5 + `combo` +1 | `stir()` game.js:676 接入 `D.beat`（game.js:1674 已在算）与 `judgeWin()` game.js:658 | 低 | 高 | 4h / 30 行 |
+| 3 | **摆摊前自选 3 道菜（菜单）** | 首次出现真正的开局构筑：贵菜绿区窄但单价高 | `startDish` game.js:605 + `rollDish` game.js:90 加 `D.menu`，顾客只在菜单内点 | 高 | 中 | 3h / 25 行 |
+| 4 | **双锅（wok 4 级解锁第二口）** | 两条线并行，手速型爽感跃升 | `D.dish` 单槽 → `D.pans[2]`，动 `startDish`/`plate`/`servingTick` game.js:1700 段 | 中 | 极高 | 8h / 60 行 |
+| 5 | **宴席大单** | 一位客人连点同菜 3 份，完成 ×3 奖金 + 特殊气泡 | `spawnCustomer` game.js:960 加 `want.n`，`plate()` game.js:761 判 `q.need` | 高 | 高 | 4h / 30 行 |
+| 6 | **收摊改双条竞速** | 不再是"按住 2 秒然后看结果"，而是边收边看追兵逼近 | `packTick` game.js:1040 + `startAlert` game.js:1085，`alertSecs` 改动态 | 低 | 高 | 5h / 35 行 |
+| 7 | **被抓真罚：carry=0 + 固定罚金** | 第一次产生"怕"，chase 从表演变成赌博 | `caughtAtStall` game.js:1094 / `caughtByChaser` game.js:1067 | 低 | 中 | 2h / 8 行 |
+| 8 | **一夜三段（21/23/01 点）** | 一局出现中盘变化，可换菜补料 | `nightLen`(game.js:23) 200s 拆 3×70s，`servingTick` game.js:1660 加分段结算 | 高 | 中 | 6h / 40 行 |
+| 9 | **熟客连载订单** | 3 张熟脸有固定口味 + 连着 3 天完成给折扣 | `regularLook` game.js:931 加 `order` 字段，复用 `sayOrder` game.js:979 | 高 | 低 | 5h / 30 行 |
+| 10 | **对手竞速条 + 最后 30 秒反超 ×1.2** | 唯一的"逆转"高光时刻 | `makeRivals` game.js:210 / `rivalRank` game.js:216 已有 `earn += rate*dt`（game.js:1533），做成 HUD 条 + `settle` game.js:1105 加反超判定 | 中 | 极高 | 3h / 30 行 |
+
+---
+
+# 四、最该先做的 3 件事
+
+**① 方案 1 + 方案 7（3.5h）→ 综合 5.6 → 6.6**
+一局必须先"有输的可能"。排队 + 队首倒计时让 serve 段出现真实取舍（先做 vip 还是先洗锅），被抓真罚让 chase 有意义。这两条加起来只动 30 行，却是所有其它爽感的**前置条件**——没有压力，反超和连击都不值钱。
+
+**② 方案 2 + 方案 3（7h）→ 6.6 → 7.4**
+把 `judgeWin()` 这具死代码救活，恢复"手上有技术"。配上自选菜单，每单从"照抄"变成"我押的菜 + 我押的鼓点"，方差第一次出现。
+
+**③ 方案 10 + 方案 6（8h）→ 7.4 → 8.0**
+这两条只加"看得见的紧张"：对手营业额条在 HUD 上追你、收摊时追兵条在逼近。不用新美术，`World.camKick`/`UI.shake`/`SFX.sfx` 全部现成，是当前性价比最高的爽感来源。
+
+（方案 4 双锅爽感最高但 8h 且要重写单槽逻辑，放第二批。）
+
+---
+
+# 五、风险提示
+
+1. **方案 1 会直接打乱 NUM-RUN 曲线**：出餐 38~40 单/200s 会掉到 25~30 单，20 天 20 万、满级 day13-15 全部推后。必须同步调 `nightLen`(game.js:23) 或 `DG` 里的"出餐 22 单"目标（game.js:307，现在会不可达）。抓罚改为 carry=0 后，`ACH.clean5`（游戏内 `cleanDays`）和 `DG.clean` 会变硬。
+2. **方案 2 会废掉教程**：`ui.js:955` 第 6 步写死"点「颠锅」翻炒 8 下"，改成节奏判定后文案和完成条件（`D.stirCount >= G.CFG.stirNeed`）都要重写，否则新手第一天就卡住。`tutSafe()` 的三处保护（`servingTick` 火候 cap、`chaseTick` delta、`settle` 的 300 元保底）也会掩盖新惩罚的调参效果，必须先关掉再测。
+3. **方案 4 双锅会乘算 `plate()` 的 takings**，直接把 `settle` 里 3.1~4.7 万/天翻倍，盘店 15 万会从 day15 提前到 day12 之前。要么砍 `dish.base`，要么提 `CFG.patrolBase`(game.js:26) 到 0.9 以上。
+4. **方案 7 会让 `snitch` 事件（`noFine`）变成唯一安全口**，`rollEvent` game.js:285 的排除逻辑（`S.lastEvent`）需要重新配概率，否则玩家会期待连续抽到它。
+5. **方案 8 分段制与 `betStep`/`currentFine`**（game.js:667-674）的线性赌注冲突：`stayT` 连续累加，分段后"待越久越危险"的直觉会断，需要按段重置 `stayT`。
+6. 老街巷口 `rent: 0`（game.js:135）仍未修 —— 保留它就是保留"零成本试错"，任何惩罚改动都会被它稀释。

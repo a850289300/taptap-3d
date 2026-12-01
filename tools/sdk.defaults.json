@@ -1,0 +1,8 @@
+{
+  "_note": "构建期 SDK 默认值。package.js / build.js 未带 --adr/--adi/--lb 时读这里。占位符 __xxx__ 或空串视为未配置。",
+  "_source": "check_ads_status(app 1098682)=已生效；get_ad_integration_guide 的 placements: {landscape:1054323, portrait:1054324}。本游戏横屏 → 用 1054323。",
+  "_leaderboard_source": "list_leaderboards(app 1098682)：单日营收榜，客户端 ID hlirgnz1fxsnhj100n（库内 23149 仅后台用）",
+  "adRewarded": "1054323",
+  "adInterstitial": "1054323",
+  "leaderboard": "hlirgnz1fxsnhj100n"
+}
