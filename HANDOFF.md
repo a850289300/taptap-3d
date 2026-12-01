@@ -396,3 +396,14 @@ d14 23单 ¥91,492 → 存301,601（deco3）
 - **P2 小游戏无“跳过”**：现在必须玩完 3–4 次。若担心手机上耗时，可加一个“直接买”按钮（拿 0 分基础加成）。
 - **P2 钞票密度可再调**：现在一笔最多 3 张、上限 12 张；想更“钱堆起来”可以拉高到 20 张 + 真叠高（目前是平铺微随机）。
 - 出包/提审：等定稿后统一构建 + 上传，**任何会写线上应用状态的调用都必须先问用户**。
+
+### 2026-12-01 诊断版 667862（手机黑屏排查）
+- 用户真机反馈（m03838）：截图里 3D 全空、只剩 HUD；并指出「教程不是引导式的了」，要求「每一个版本都要有 git 记录」。
+- **git 已建立**：`D:\taptap\yanshi-kaizhang` 现为 git 仓库，首个提交 `238cd49`（线上基线 + 本地全部改动），随后 `666f91c`、`af4b484`。`.gitignore` 排除 `.run/`、`*.zip`、`node_modules/`。以后每版一提交 + tag（`v2026-12-01-diag`）。
+- **屏上诊断**（手机没控制台，只能把信息画在屏幕上）：
+  - `tieguo/index.html` 早期内联脚本：`window.__fatal()` 红色错误条（捕获 `error` / `unhandledrejection`），`?diag=1` 或**左上角连点 5 下**开关诊断条（scene/src/calls/tris/buf/css/dpr/cam/q/构建时间戳）。
+  - `tieguo/src/world.js` 新增 `World.__diag()`；`tieguo/src/game.js` 主循环 `frame()` 包进 `frameSafe()`，首帧异常打到红条。
+  - `tools/build.js` 注入 `__BUILD_STAMP__` → 构建时间，截图即知跑的是哪一版。
+- **教程引导层**：`#tutSpot`（超大 box-shadow 压暗整屏、只留目标透亮）+ `#tutArrow`（跳动手指，目标贴顶时自动翻转朝上），由 `ui.js` 的 `tutSpot()/tutSpotOff()` 驱动，16Hz 跟随目标。
+- 上传：`upload-h5-package` → **package_id 667862**（zip 1087.3KB）。自测二维码：`node tools/safe-cli.js test-qr-code --data "@.run/qrdata.json" -o .run/qr667862.png`。
+- 真机入口（可直接发用户）：`https://www.taptap.cn/qrcode/miniapp?id=tapmcc8gmbio0i1ggf&type=develop&version_id=667862`
