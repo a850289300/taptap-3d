@@ -806,9 +806,9 @@
        选夜市并入第一步（pick 屏本身就把人流/巡检写在大卡片上）、
        翻炒与出锅合并、辣度与巡检合并、收摊与逃跑合并。 */
     { text: '点「出发摆摊」，今晚的目标是攒到一百万', scr: ['scHome', 'scPick'],
-      sel: '#btnGo', lock: true, done: function () { return curPhase() !== 'home'; } },
+      sel: '#btnGo', lock: true, done: function () { return tutScreen() !== 'scHome'; } },
     { text: '按住屏幕蹬车，左右切道躲开逆行的车', scr: ['scRide'],
-      sel: null, place: 'top', done: function (S) { return S.phase === 'serve' || S.phase === 'setup'; } },
+      sel: null, place: 'top', done: function (S) { return tutScreen() !== 'scRide'; } },
     { text: '点一道菜下锅：炒饭最简单，鱿鱼最贵', scr: ['scServe'],
       sel: '#shelf', lock: true, done: function (S, D) { return !!(D && D.dish); } },
     { text: '点「颠锅」翻炒，熟度进绿区就点「出锅」上桌', scr: ['scServe'],
@@ -819,9 +819,24 @@
         if (bd && D.doneness >= bd[0]) return '火候到了 —— 点下面「✅ 出锅」上桌';
         return null;
       },
-      sel: '#btnToss', done: function (S, D) { return !!(D && ((D.served || 0) > 0 || (D.burned || 0) > 0) && !D.dish); } },
+      sel: '#btnToss', selFn: function (D) {
+        // 能出锅了就该把高亮从「翻棵」挪到「出锅」——否则玩家按着高亮按会越搞越糊
+        if (!D || !D.dish) return null;
+        var bd = global.Game && global.Game.band ? global.Game.band() : null;
+        return (bd && D.doneness >= bd[0]) ? '#btnPlate' : null;
+      }, done: function (S, D) { return !!(D && ((D.served || 0) > 0 || (D.burned || 0) > 0) && !D.dish); } },
     { text: '看气泡里的小字：他要「多辣」就点两下辣椒（对上给小费，弄错扣钱）；顶上红条涨满巡检就上门', scr: ['scServe'],
       sel: '#seasonRow .sc-chili',   // 高亮的是真正能点的「辣」按钮，不是那行文字（文字 pointer-events:none，点了穿透到 canvas）
+      // 锅空着/刚上完菜时撒料架是收起的，此时高亮改指客人气泡（这一步本来就是教你读气泡小字）
+      selFn: function (D) {
+        var c = document.querySelector('#seasonRow .sc-chili');
+        var vis = !!(c && c.getBoundingClientRect().width > 4 && (!c.closest('.screen') || !c.closest('.screen').classList.contains('hide')));
+        return vis ? '#seasonRow .sc-chili' : '#orderBubble';
+      },
+      textFn: function (D) {
+        if (!D || !D.dish) return '看气泡里的小字：辣度对得上就给小费，弄错扣钱；顶上红条涨满巡检就上门';
+        return null;
+      },
       /* 这一步要让它“等一会儿”：下一句就是巡检吹哨，
          如果出到第 3 单就往下走，新手第一晚就只卖 3 单、只赚 300 块（实测第1天 carry 346）。
          所以要求「辣度已试过 + 出够 8 单」，或者已经自己开追/结算。 */
@@ -846,7 +861,7 @@
     { text: '看「带回」是多少，回屋就能升级装备', scr: ['scResult', 'scHome', 'scUp'],
       sel: '#btnNext', lock: true, done: function (S) { return S.phase === 'home' || S.phase === 'up'; } }
   ];
-  var tutI = 0, tutActive = false, tutHL = null, tutClickOK = false;
+  var tutI = 0, tutActive = false, tutHL = null, tutClickOK = false, tutSelNow = '';
 
   function tutLock(on) {
     if (global.document && document.body) document.body.classList.toggle('tut-lock', !!on);
@@ -863,12 +878,37 @@
     if (spotEl) spotEl.style.display = 'none';
     if (arrowEl) arrowEl.style.display = 'none';
   }
+  var tutSpotInfo = null;
   function tutSpot(el) {
-    if (!el || !el.getBoundingClientRect) { tutSpotOff(); return; }
+    if (!el || !el.getBoundingClientRect) { tutSpotInfo = null; tutSpotOff(); return; }
     tutSpotInit();
     if (!spotEl) return;
+    // 只有真在屏幕上（不是被 .hide 藏掉的其它屏）才高亮。手机的截图里高亮满屏乱跑，
+    // 根因就是拿了隐藏屏幕里的元素坐标（display:none 的子元素 getBoundingClientRect 仍可能有值）。
+    var live = (el.offsetParent !== null || el.getClientRects().length > 0);
+    var boxOf = el.closest ? el.closest('.screen') : null;
+    if (boxOf && boxOf.classList.contains('hide')) live = false;
     var r = el.getBoundingClientRect();
-    if (!r.width || !r.height) { tutSpotOff(); return; }
+    var hitTag = null;
+    // 遮挡判定：目标中心点命中的东西，如果属于“另一块可见屏幕”，就说明目标其实被盖住了。
+    // 注意不能用 top !== el 直接判：气泡/文字层是 pointer-events:none，命中的永远是底下 canvas。
+    if (live && r.width > 4 && r.height > 4) {
+      var cx = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2));
+      var cy = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
+      try {
+        var top = document.elementFromPoint(cx, cy);
+        hitTag = top ? (top.id || top.className || top.tagName) : 'null';
+        var topScr = top && top.closest ? top.closest('.screen') : null;
+        var myScr = el.closest ? el.closest('.screen') : null;
+        if (topScr && myScr && topScr !== myScr && !topScr.classList.contains('hide')) live = false;
+      } catch (e) {}
+    }
+    tutSpotInfo = { sel: tutSelNow, tag: el.id || el.className, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), live: live, top: hitTag };
+    if (!live || !r.width || !r.height || r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) {
+      tutSpotOff();
+      if (tutHL && !live && tutHL.classList) tutHL.classList.remove('tut-hl');
+      return;
+    }
     var pad = 7;
     spotEl.style.display = 'block';
     spotEl.style.left = (r.left - pad) + 'px';
@@ -894,6 +934,11 @@
     if (n) n.classList.add('hide');
     if (global.Game && global.Game.tutDone) global.Game.tutDone();
   }
+  function stepSel(st, D) {
+    var s = st && st.sel ? st.sel : '';
+    if (st && st.selFn) { try { var a = st.selFn(D); if (a) s = a; } catch (e) {} }
+    return s;
+  }
   function tutRender(S) {
     var st = TUT[tutI];
     if (st && st.enter) { try { st.enter(S, global.Game && global.Game.day ? global.Game.day() : null); } catch (e) {} }
@@ -903,6 +948,11 @@
     // 教程气泡会盖在升级弹窗上（看起来像坏了），还顺手保持 tut-lock
     if (st.scr && tutScreen() && st.scr.indexOf(tutScreen()) < 0) {
       n.classList.add('hide');
+      // 关键：这一步不在当前屏幕上时，必须把上一步留下的聚光洞/高亮一起收掉。
+      // 不收拾就会出现“气泡已经不在这屏了，但框还钉在上一个屏幕的位置”（用户手机上看到的高亮乱指）。
+      if (tutHL) { tutHL.classList.remove('tut-hl'); tutHL = null; }
+      tutSpotInfo = null;
+      tutSpotOff();
       tutLock(false);
       return;
     }
@@ -921,8 +971,11 @@
     if (tutHL) tutHL.classList.remove('tut-hl');
     tutHL = null;
     tutClickOK = false;
-    if (st.sel) {
-      var el = document.querySelector(st.sel);
+    // 目标可以跟状态变（锅能出锅时，高亮从「翻棵」改指「出锅」）
+    var useSel = stepSel(st, global.Game && global.Game.__D ? global.Game.__D() : null);
+    tutSelNow = useSel || '';
+    if (useSel) {
+      var el = document.querySelector(useSel);
       if (el) {
         el.classList.add('tut-hl'); tutHL = el;
         tutSpot(el);
@@ -978,7 +1031,7 @@
     if (st.lock) {
       if (!tutClickOK) {
         if (!doDom) return;                     // 这帧不读布局，保持上帧的锁定状态
-        var tgt = st.sel ? document.querySelector(st.sel) : null;
+        var tgt = st.sel ? document.querySelector(stepSel(st, D)) : null;
         var visible = !!(tgt && tgt.offsetParent !== null && tgt.getBoundingClientRect().width > 0);
         if (visible) { tutLock(true); return; }
       }
@@ -986,11 +1039,13 @@
     }
     // 目标可能晚于本步渲染才出现，定时补挂高亮
     if (doDom && st.sel) {
-      var live = document.querySelector(st.sel);
+      var liveSel = stepSel(st, D);
+      var live = liveSel ? document.querySelector(liveSel) : null;
       if (live && live !== tutHL) {
         if (tutHL) tutHL.classList.remove('tut-hl');
         live.classList.add('tut-hl'); tutHL = live;
       }
+      if (live) tutSpot(live); else { tutSpotInfo = null; tutSpotOff(); }
     }
     var ok = false;
     // show()：这一步现在适不适合弹（比如“扫地”必须锅空着）——不适合就往后放，不弹高亮
@@ -2405,6 +2460,11 @@
     rideTick: rideTick, chaseTick: chaseTick, alertTick: alertTick,
     // 调试用：直接跳到教程第 n 步（headless 验证某一步的交互是否被锁住）
     __tutGo: function (n) { tutI = n | 0; tutActive = true; tutRender(null); },
+    __tut: function () {
+      var st = TUT[tutI] || null;
+      return { i: tutI, n: TUT.length, active: tutActive, scr: tutScreen(), phase: lastPhase,
+        sel: st ? (st.sel || '') : '', spot: tutSpotInfo, hl: tutHL ? (tutHL.id || tutHL.className) : null };
+    },
     setupTick: setupTick, serveTick: serveTick, beatHit: beatHit, heatChanged: heatChanged,
     showWin: showWin, countTo: countTo,
     float: float, burst: burst, coins: coins, shake: shake, cashPile: cashPile, clearCash: clearCash, applyFx: applyFx, cycleFx: cycleFx,
