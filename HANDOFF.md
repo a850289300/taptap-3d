@@ -397,6 +397,30 @@ d14 23单 ¥91,492 → 存301,601（deco3）
 - 二维码：`test-qr-code --data {"package_id":668183}` → `taptap-test-qr-668183.png`（**不需要绑版本**）。
 - 主包位仍 `627668`；线上 `V-20261126`；草稿 `V-20261127` 未动。
 
+
+### 2026-12-01 教程逐步自测 + 高亮定位真因（包 668380）
+
+写 `.run/tut-full.mjs` 从头跑到尾（7 步全走），每步记录 `UI.__tut()` 与截图 `.run/tut-NN-*.png`。
+
+**最高优先级真因：`.tut-hl` 里写了 `position:relative`**（`tieguo/index.html` 旧第 1150 行）。
+目标只要是 `position:absolute`（按住加速、撒料钮、擂台条…），加上这个类就从绝对定位被打回文档流：
+按钮自己跳到屏顶、宽度变 100%，聚光框也跟着算错 —— 这就是“高亮区域完全不对”的主因。
+已删 `position:relative`/`z-index`/`::after` 三角箭头，箭头统一用 `#tutArrow`。
+
+其余四处：
+1. 第 1 步（骑车）`sel` 原来写错 id（`#btnGoRide` 不存在，真实 id 是 `#btnBoost`），且 done 用 `tutScreen()!==scRide`，
+   在 pick 屏上就立刻判定过关、整段骑车教学被跳过。改成 `sel:#btnBoost` + `done: tutScreen()===scServe`。
+2. 换屏时只切气泡 hide，不重渲文案/序号 → 骑车屏上显示“1/7 点出发摆摊”。改为换屏直接 `tutRender(S)`。
+3. 第 3 步高亮恒为 `#btnToss`，文案已说“点出锅”却仍指翻炒 → 加 `selFn`，能出锅改指 `#btnPlate`。
+4. 第 4 步 `#seasonRow .sc-chili` 在锅空时是 0×0 → `selFn` 三级回退：辣椒 → `#orderBubble` → `#shelf`。
+
+另外 `tutSpot()` 加了约束：目标被屏幕边缘切掉时先不画（刹幕动画那几帧框会猛跳）。
+
+自测结果（全部 LIVE 且坐标正确）：0 `#btnGo` · 1 `#btnBoost` · 2 `#shelf` · 3 `#btnToss`/`#btnPlate` · 4 辣椒/气泡/菜架 · 5 `#btnPack` · 6 `#btnNext`。
+
+- 构建 2576.8KB → zip 1089.3KB → `package_id 668380`；QR `taptap-test-qr-668380.png`。
+- 主包位仍 627668，线上 V-20261126 未变。
+
 ## 待定 / 下一步
 
 - ~~**P0 横屏收口**~~ 已完成（2026-12-01）：删竖屏 CSS + `#rotMask` + orientation lock。
