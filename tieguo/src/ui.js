@@ -867,7 +867,10 @@
         var f = document.getElementById('alarmFlash');
         if (f) { f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
         try {
-          if (S && S.phase === 'serve' && global.Game && Game.__alert) Game.__alert();
+          /* 示教巡检只在教程夜开：不然教程卡住/跨夜后，这一步会把真实的一晚">强行塞一次巡检，
+             玩家根本没做错什么就被查一遗。白天照样有真巡检，不需要这时候强行加。 */
+          var safe = !!(global.Game && global.Game.tutSafe && global.Game.tutSafe());
+          if (safe && S && S.phase === 'serve' && global.Game && Game.__alert) Game.__alert();
         } catch (e) {}
       },
       done: function (S) { return S.phase === 'result'; } },
@@ -891,10 +894,15 @@
       },
       /* 只有“真的出门去玩”才算这步过完。去设置/纪录再回屋不该把教程结束掉：
          教程一结束新手保护（tutSafe）就没了，第 1 晚的“必赢”也就没了。 */
-      done: function () {
+      done: function (S) {
         var s = tutScreen();
         if (s === 'scUp' || s === 'scHome' || s === 'scSet' || s === 'scBoard') return false;
-        return !!s;
+        if (s) return true;
+        // 兵无尽保证：只要能判定“已经在玩”（不靠屏幕栈），也算过完。
+        // 不然任何跳过 scPick 的路径（QA 脚本直接 depart、以后加的新入口）
+        // 会把教程永久卡在第 8 步，每日目标就一直停在教程版“出餐 8 单”。
+        return !!(S && (S.phase === 'ride' || S.phase === 'serve' ||
+          S.phase === 'alert' || S.phase === 'chase' || S.phase === 'result'));
       } }
   ];
   var tutI = 0, tutActive = false, tutHL = null, tutClickOK = false, tutSelNow = '';
@@ -1020,7 +1028,11 @@
   }
   function tutRender(S) {
     var st = TUT[tutI];
-    if (st && st.enter) { try { st.enter(S, global.Game && global.Game.day ? global.Game.day() : null); } catch (e) {} }
+    /* enter 只允许在教程真的在跑时执行：它是「副作用」，不是渲染。
+       以前无条件执行，结果第 6 步的 enter 会调 Game.__alert()——
+       教程结束/卡住后每次换屏都往真实的一晚里强塞一次巡检（QA 多日回测第 3 晚 t=10.3s 就被查，根源就在这里）。 */
+    var live = tutActive ? st : null;
+    if (live && live.enter) { try { live.enter(S, global.Game && global.Game.day ? global.Game.day() : null); } catch (e) {} }
     var n = $('tutTip');
     if (!n) return;
     // 先无条件刷新序号和文案（哪怕这一步不属于当前屏幕）。

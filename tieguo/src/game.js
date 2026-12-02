@@ -637,9 +637,10 @@
     // 第 1 晚是教程夜：教程会在 8 单后把你赶去逃巡检，所以目标固定成“出餐 8 单”，
     // 让新手在被追的那一刻正好听到“今日目标达成”，而不是每天都开一个注定失败的坑
     var dg;
-    if (!S.tutDone) dg = scaleGoal(DG[0], 1);
+    var tutNight = !S.tutDone && (S.day || 1) <= 1;   // 和 tutSafe()/maybeTutorial() 同一个门槛
+    if (tutNight) dg = scaleGoal(DG[0], 1);
     else dg = daily || rollDaily();
-    if (!S.tutDone) dg.need = 8, dg.txt = DG[0].txtf(8);
+    if (tutNight) dg.need = 8, dg.txt = DG[0].txtf(8);
     if (place.patrol <= 0 && dg.id === 'clean') dg = rollDaily();
     D.dgoal = dg;
     // 路上的障碍 / 加速带：从 12m 开始铺，留给玩家反应距离
