@@ -278,7 +278,8 @@
     money: 0, day: 1, rep: 60, bike: 1, wok: 1, stall: 1, deco: 1, shop: 0,
     best: 0, lastCarry: 0, board: [], phase: 'boot', firstRun: true, goal: 0, won: 0,
     ach: {}, dex: {}, dgoalDone: 0, boostNext: 0, regulars: [],
-    streak: 0, todayKey: '', adTrafficDay: 0
+    streak: 0, todayKey: '', adTrafficDay: 0,
+    seenTip: {}   // 一次性小提示：键=提示 id，值=1。跟存档走，见过就不再弹
   };
 
   var D = null;   // 当天
@@ -420,6 +421,7 @@
       S.streak = Math.max(0, +o.streak || 0);
       S.todayKey = typeof o.todayKey === 'string' ? o.todayKey : '';
       S.tutDone = !!o.tutDone;
+      S.seenTip = (o.seenTip && typeof o.seenTip === 'object') ? o.seenTip : {};
       S.firstRun = false;
     } catch (e) { /* 坏档就当新档 */ }
   }
@@ -510,6 +512,7 @@
         cityDay: S.cityDay || 0, cityBoughtDay: S.cityBoughtDay || 0, fx: S.fx || 'full', tutDone: !!S.tutDone,
         regulars: S.regulars || [], lastEvent: S.lastEvent || '',
         streak: S.streak || 0, todayKey: S.todayKey || '',
+        seenTip: S.seenTip || {},
         t: Date.now(), playtime: Math.round((S.playSec || 0))
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(obj));
@@ -523,6 +526,7 @@
     S.shop = 0; S.best = 0; S.board = []; S.firstRun = true; S.goal = 0; S.won = 0;
     S.ach = {}; S.dex = {}; S.cleanDays = 0; S.dgoalDone = 0; S.boostNext = 0;
     S.regulars = []; S.lastEvent = '';
+    S.seenTip = {};
     S.cityBuff = null;
     // 清档必须把教学保护、上局战绩、逛街名额一起清，否则新档没有新手保护
     S.tutDone = false; S.lastCarry = 0; S.cityDay = 0; S.cityBoughtDay = 0;
@@ -2149,6 +2153,9 @@
     __settle: settle,      // QA：直接结束一天（reason 任意：'escape'/'caught'/'close'）
     __frame: frame,        // QA：用固定步长推进一帧（不依赖 RAF，可离线跑多日回归）
     __D: function () { return D; },   // QA：只读当日状态
+    /* 一次性提示：见过就永久记住（跟存档走）。UI.tipOnce 用它做去重 */
+    tipSeen: function (k) { return !!(S.seenTip && S.seenTip[k]); },
+    tipMark: function (k) { if (!S.seenTip) S.seenTip = {}; S.seenTip[k] = 1; save(); },
     enterCookSandbox: function () {
       S.tutDone = true;
       startDay('alley');

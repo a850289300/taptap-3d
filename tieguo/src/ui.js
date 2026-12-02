@@ -80,6 +80,8 @@
       }, { passive: false });
       var host = document.getElementById('scServe') || document.body;
       host.appendChild(cashBox);
+      // 首次有钞票压在桌上：明说“钱不会自己进兜”（这是白丢钱的头号坑）
+      tipOnce('cash', '钱不会自己进兜 · 点右下角 💰，或空锅时点一下台面收进来', '#cashPile');
     }
     cashBox.textContent = '💰 收 ' + wx(cashSum);
     cashBox.style.transform = 'scale(1.06)';
@@ -801,10 +803,13 @@
      每步：text 文案；sel 要高亮的元素（可空）；done(S, D) 判定何时进入下一步。
      判定只看状态，不看点击，所以玩家提前点掉也不会错位。 */
   var TUT = [
-    /* 教程从 11 步砍到 7 步：旧版选夜市 / 翻炒 / 出锅 / 辣度 / 多撑几单 / 逃跑 各占一步，
-       新手要在弹窗里读完 6 句话才能开始做生意。现在只保留「不做就会失败」的动作：
+    /* 教程从 11 步砍到 8 步：旧版选夜市 / 翻炒 / 出锅 / 辣度 / 多撑几单 / 逃跑 各占一步，
+       新手要在弹窗里读完 6 句话才能开始做生意。现在主干只保留「不做就会失败」的动作：
        选夜市并入第一步（pick 屏本身就把人流/巡检写在大卡片上）、
-       翻炒与出锅合并、辣度与巡检合并、收摊与逃跑合并。 */
+       翻炒与出锅合并、辣度与巡检合并、收摊与逃跑合并。
+       第 8 步（回屋升级）是后来补的，它不在开场：只在第一晚结算回屋后才出现，
+       因为“钱不花 = 白攒”是唯一一个不做就慢性失败的系统。
+       其余（收钱 / 糊味代价 / 连击小费）走 tipOnce 一次性提示，不占开场阅读量。 */
     { text: '点「出发摆摊」，今晚的目标是攒到一百万', scr: ['scHome', 'scPick'],
       sel: '#btnGo', lock: true, done: function () { return tutScreen() !== 'scHome'; } },
     { text: '按住屏幕蹬车，左右切道躲开逆行的车', scr: ['scRide'],
@@ -866,8 +871,31 @@
         } catch (e) {}
       },
       done: function (S) { return S.phase === 'result'; } },
-    { text: '看「带回」是多少，回屋就能升级装备', scr: ['scResult', 'scHome', 'scUp'],
-      sel: '#btnNext', lock: true, done: function (S) { return S.phase === 'home' || S.phase === 'up'; } }
+    { text: '看「带回」是多少 —— 这是今晚赚到的，明天能拿去升级装备', scr: ['scResult'],
+      sel: '#btnNext', lock: true, done: function (S) { return S.phase === 'home' || S.phase === 'up'; } },
+    /* 第 8 步：唯一“不做就慢性失败”的系统——钱不花就是白攒，而升级是通往一百万的唯一路。
+       它不占开场注意力：只在第一晚结算回屋后才出现，玩家一旦发车就结束教程。 */
+    { text: '钱花在车和锅上：车快少撞、锅宽少糊 —— 回屋先升一次再出门', scr: ['scHome', 'scUp'],
+      sel: '#btnUp',
+      selFn: function () {
+        if (tutScreen() !== 'scUp') return null;
+        // 优先指“买得起”的那一行；都买不起就指第一行（车），并告诉他差多少
+        if (document.querySelector('#upList .up-row.can .u-buy')) return '#upList .up-row.can .u-buy';
+        return '#upList .up-row';
+      },
+      textFn: function () {
+        if (tutScreen() !== 'scUp') return null;
+        return document.querySelector('#upList .up-row.can')
+          ? '挑一个买得起的点了就升级：车优先（少撞就少丢钱），其次锅（绿区宽）'
+          : '钱还不够：按钮上写着差多少，攒够再来 —— 别把钱白白攥在手里';
+      },
+      /* 只有“真的出门去玩”才算这步过完。去设置/纪录再回屋不该把教程结束掉：
+         教程一结束新手保护（tutSafe）就没了，第 1 晚的“必赢”也就没了。 */
+      done: function () {
+        var s = tutScreen();
+        if (s === 'scUp' || s === 'scHome' || s === 'scSet' || s === 'scBoard') return false;
+        return !!s;
+      } }
   ];
   var tutI = 0, tutActive = false, tutHL = null, tutClickOK = false, tutSelNow = '';
 
@@ -932,6 +960,46 @@
     arrowEl.style.top = toBottom ? (r.bottom + pad + 4) + 'px' : (r.top - pad - 32) + 'px';
     arrowEl.classList.toggle('up', toBottom);
   }
+  /* ------------------------------------------------------- 一次性提示（梨个） */
+  /* 有些东西塞进主线会把开场撑爆（7→11 步新手读不完），但不教又直接亏钱：
+     这类改成“第一次遇到的那一刻弹一句”，弹出过就永久记住（跟存档走）。
+     3.2 秒自动消失、pointer-events:none，不锁屏、不挡操作——看过就是看过，不重复烦。 */
+  var tipEl = null, tipT = 0, tipTarget = null;
+  function tipOnce(key, text, sel) {
+    var G2 = global.Game;
+    if (!key || !text) return false;
+    if (G2 && G2.tipSeen && G2.tipSeen(key)) return false;
+    if (G2 && G2.tipMark) G2.tipMark(key);
+    tipShow(text, sel);
+    return true;
+  }
+  function tipShow(text, sel) {
+    if (!global.document) return;
+    if (!tipEl) {
+      tipEl = document.createElement('div');
+      tipEl.id = 'tipOnce';
+      tipEl.style.cssText = 'position:fixed;left:50%;top:30%;transform:translate(-50%,-6px);' +
+        'z-index:10070;max-width:min(520px,80vw);padding:9px 16px;border-radius:999px;' +
+        'background:rgba(24,15,10,.94);border:2px solid #f3c458;color:#ffe9b8;' +
+        'font-weight:800;font-size:15px;line-height:1.35;text-align:center;pointer-events:none;' +
+        'box-shadow:0 8px 26px rgba(0,0,0,.5);opacity:0;transition:opacity .18s ease-out,transform .18s ease-out';
+      document.body.appendChild(tipEl);
+    }
+    txt(tipEl, text);
+    tipEl.style.opacity = '1';
+    tipEl.style.transform = 'translate(-50%,0)';
+    if (tipTarget) { tipTarget.classList.remove('tut-hl'); tipTarget = null; }
+    if (sel) {
+      var el = document.querySelector(sel);
+      if (el && !el.closest('.hide')) { el.classList.add('tut-hl'); tipTarget = el; }
+    }
+    clearTimeout(tipT);
+    tipT = setTimeout(function () {
+      if (tipEl) tipEl.style.opacity = '0';
+      if (tipTarget) { tipTarget.classList.remove('tut-hl'); tipTarget = null; }
+    }, 3200);
+  }
+
   function tutClear() {
     if (tutHL) { tutHL.classList.remove('tut-hl'); tutHL = null; }
     tutSpotInfo = null;   // 教程结束后 __tut() 不该再报一个“还在高亮”的幽灵位置
@@ -1533,6 +1601,10 @@
       }
     }
 
+    // 连击的奖励是“小费”不是客流（game.js comboTip：8 连起 ×1.30）。
+    // 很多玩家看到连击数字跳却不知道它有什么用，首次到 3 连时说一句
+    if (D.combo >= 3) tipOnce('combo', '连击越高小费越多：8 连起 ×1.30 —— 手顺比多接单更值钱');
+
     // 锅口状态短提示
     var ico = '🍳';
     var hint = '点下方菜品下锅';
@@ -1541,7 +1613,12 @@
       hint = '左右擦锅 / 点一下刷锅';
     } else if (D.dish) {
       if (D.burned01 >= 0.85) { ico = '🧽'; hint = '糊透了 · 刷锅倒掉重炒'; }
-      else if (D.burned01 > 0) { ico = '🥵'; hint = '已经糊味了 · 马上出锅（扣分）'; }
+      else if (D.burned01 > 0) {
+        ico = '🥵'; hint = '已经糊味了 · 马上出锅（扣分）';
+        // 首次糊味：把“糊=这单价钱腰斩 + 锅脏了得先刷锅”的代价说清楚
+        // （胶囊里只写了“扣分”，新手读不出后果）
+        tipOnce('burn', '糊味让这单价钱腰斩，锅脏了还得先刷锅——火太大就往小火拉', '#heatRow');
+      }
       else if (hotBurn) { ico = '⚠️'; hint = '要糊了！点下面「出锅」或拉小火'; }
       else if (ready) { ico = '🔥'; hint = '火候到了 · 点下面「出锅」'; }
       else {
@@ -2486,6 +2563,8 @@
     float: float, burst: burst, coins: coins, shake: shake, cashPile: cashPile, clearCash: clearCash, applyFx: applyFx, cycleFx: cycleFx,
     comboBoom: comboBoom, seize: seize, LANE: LANE, upFx: upFx,
     tutStart: tutStart, tutTick: tutTick, tutIsOn: tutIsOn,
+    /* 一次性提示：QA 可直接调（tipOnce 自带去重，看过就不再弹） */
+    tipOnce: tipOnce, tipShow: tipShow,
     // 云存档合并完成后由 game.js 调用：本地档已经换了，界面要跟着重画
     afterCloudMerge: function () { try { refreshHome(); refreshHud(); showBoard(); } catch (e) {} }
   };
