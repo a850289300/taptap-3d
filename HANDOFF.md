@@ -433,6 +433,14 @@ d14 23单 ¥91,492 → 存301,601（deco3）
 
 ## 待定 / 下一步
 
+### 2026-12-02 打包上传 671329（只上传，**未提审**）
+
+- 构建 **2583.7KB** → zip **1092.1KB**（`.run/tieguo.zip`）→ `upload-h5-package` → **`package_id 671329`**（type h5，status ready，"bound": false，未绑主包位）。
+- 上传后只读核对：`V-20261127` 仍 `draft`，线上仍 `V-20261126`，`slot main` 仍指向 `627668`。**没有**执行 `create-h5-package-version` / `select-package` / `submit-app-review` / `save-changes`。
+- 自测二维码：`node tools/safe-cli.js test-qr-code --dev-id 415251 --app-id 1098682 --data "@.run/qrdata.json" -o .run/qr671329.png` → 根目录副本 `taptap-test-qr-671329.png`。
+- 这包包含：教程第 8 步（回屋升级）+ 一次性提示系统 + 两个老 bug 修复（教程第 6 步强塞巡检 / 每日目标漏天数）。
+
+
 ### 2026-12-02 教程 7 → 8 步 + 首次提示（提交见 git log）
 
 判了“7 步够不够”：主干够（不做就会失败的动作全盖住了），但有三处不教就直接亏钱。分成两层补：
