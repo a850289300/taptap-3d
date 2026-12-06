@@ -1,0 +1,16 @@
+import { chromium } from 'file:///C:/Users/baochuan/AppData/Roaming/npm/node_modules/openclaw/node_modules/playwright-core/index.mjs';
+const b = await chromium.launch({ headless: false, channel: 'chrome', args: ['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--disable-features=CalculateNativeWinOcclusion'] });
+const p = await b.newPage({ viewport: { width: 844, height: 390 } });
+const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+await p.goto('http://127.0.0.1:8788/', { waitUntil: 'load' });
+await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
+await p.reload({ waitUntil: 'load' });
+await p.waitForTimeout(1500); await p.mouse.click(400, 200);
+await p.waitForTimeout(2500);
+const fps = () => p.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const t = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(t); else r(Math.round(n * 1000 / (performance.now() - t0))); }; requestAnimationFrame(t); }));
+console.log('教程中 FPS:', await fps());
+await p.evaluate(() => { window.UI.tutOff && window.UI.tutOff(); document.body.classList.remove('tut-lock'); const s = document.getElementById('tutSpot'); if (s) s.style.display = 'none'; });
+await p.waitForTimeout(600);
+console.log('关教程 FPS:', await fps());
+console.log('errs:', errs.length);
+await b.close();

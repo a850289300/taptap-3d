@@ -181,6 +181,20 @@ html,body{
 }
 
 /* ===== HUD ===== */
+/* 追逃后视镜：画面由 world.js 用剪刀框渲染到这块矩形里，这里只出边框和标签 */
+#mirror{
+  position:fixed;right:calc(12px + var(--safe-r));top:calc(44px + var(--safe-t));
+  width:170px;height:106px;z-index:7;pointer-events:none;display:none;
+  border-radius:10px;border:2px solid rgba(58,42,34,.9);
+  box-shadow:0 6px 18px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,214,150,.16);
+  overflow:hidden;
+}
+#mirror.on{display:block}
+#mirror i{
+  position:absolute;left:6px;bottom:3px;font-style:normal;font-size:9px;letter-spacing:.12em;
+  color:rgba(255,222,170,.8);text-shadow:0 1px 2px rgba(0,0,0,.9);
+}
+
 #hud{
   position:fixed;left:0;right:0;top:0;z-index:8;pointer-events:none;
   padding:calc(6px + var(--safe-t)) calc(44px + var(--safe-r)) 0 calc(10px + var(--safe-l));
@@ -239,6 +253,23 @@ body.modal #hud{opacity:0;pointer-events:none}
 .home-box{
   width:min(340px,45vw);padding:14px 16px;
   display:flex;flex-direction:column;gap:8px;
+  max-height:calc(100vh - 20px - var(--safe-t) - var(--safe-b));
+  overflow-y:auto;overflow-x:hidden;scrollbar-width:none;
+}
+.home-box::-webkit-scrollbar{display:none}
+/* 横屏矮屏（如 844x390）：把首页压紧，保证“出发摆摊”和下面四个按钮都不被切 */
+@media (max-height:440px){
+  .home-box{padding:9px 12px;gap:5px}
+  .home-money{font-size:var(--t-lg)}
+  .home-sub{font-size:10px}
+  .home-hint,.home-goal{font-size:10px}
+  .ad-cta{padding:5px 8px;gap:2px}
+  .ad-cta-main{font-size:var(--t-sm)}
+  .ad-cta-sub{display:none}
+  #btnGo{height:36px;font-size:var(--t-sm)}
+  .home-actions{gap:6px;margin-top:0;grid-template-columns:repeat(4,1fr)}
+  .home-actions .btn{height:31px;padding:0 4px;font-size:11px;letter-spacing:0}
+  .home-actions .btn small{display:none}
 }
 .home-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .home-money{
@@ -283,6 +314,14 @@ body.modal #hud{opacity:0;pointer-events:none}
 #setWipe.armed{background:var(--c-red);border-color:var(--c-red-d);color:var(--c-paper)}
 .set-stat{font-size:11px;line-height:1.5;color:#8a7658}
 .set-stat b{color:#5a4433}
+.code-row{display:flex;gap:8px;align-items:center}
+#codeIn{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1.5px solid #e4d3b0;
+  background:#fffaf0;color:#3b2a1a;font-weight:900;font-size:14px;letter-spacing:1px;
+  text-transform:uppercase;font-family:inherit}
+#codeIn:focus{outline:none;border-color:#c0392b}
+#codeBtn{flex:0 0 auto;min-width:78px}
+#codeTip.ok{color:#2f6b3a}
+#codeTip.bad{color:#9e2f22}
 #btnUp small{display:inline;margin-left:4px;font-size:var(--t-xs);color:var(--c-ink-2)}
 
 /* ===== 选地点 ===== */
@@ -404,8 +443,8 @@ body.modal #hud{opacity:0;pointer-events:none}
 #scUp .sheet h2{font-size:var(--t-lg);line-height:24px;padding-right:84px}
 #scUp .sheet .cap{position:absolute;left:108px;top:14px;margin:0;line-height:18px}
 #upBack{
-  position:absolute;right:14px;top:8px;width:auto!important;margin:0!important;
-  height:28px;padding:0 12px;font-size:var(--t-sm);
+  position:static;width:100%!important;margin:6px 0 0!important;flex:0 0 auto;
+  height:30px;font-size:var(--t-sm);
 }
 #upList{
   flex:1 1 auto;min-height:0;margin-top:6px;
@@ -781,6 +820,68 @@ body.fx-off #danger.warn{animation:none;opacity:.85;box-shadow:inset 0 0 0 3px r
 .dish .d-name{font-size:var(--t-xs);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .dish .d-price{font-size:var(--t-xs);font-weight:700;color:var(--c-red);font-variant-numeric:tabular-nums}
 
+/* ===== 备菜（选料 → 切菜）：贴在砧板上方的气泡，不用常驻大面板 ===== */
+#prepBub{
+  position:absolute;left:50%;top:62%;transform:translate(-50%,10px);
+  z-index:42;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;
+  transition:left .12s linear,top .12s linear;
+}
+#prepBub.hide{display:none}
+.pbubble{
+  pointer-events:auto;position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;
+  padding:7px 9px 8px;border-radius:14px;
+  background:rgba(26,19,15,.90);border:1.5px solid rgba(251,245,232,.22);
+  box-shadow:0 8px 22px rgba(0,0,0,.42);backdrop-filter:blur(2px);
+}
+/* 小尾巴：朝上指着砧板 */
+.pbubble::after{
+  content:'';position:absolute;left:50%;top:-6px;width:11px;height:11px;margin-left:-5.5px;
+  background:rgba(26,19,15,.90);border-left:1.5px solid rgba(251,245,232,.22);border-top:1.5px solid rgba(251,245,232,.22);
+  transform:rotate(45deg);
+}
+.pbubble.hide{display:none}
+.pb-head{display:flex;align-items:center;gap:6px;font-size:var(--t-xs);color:rgba(251,245,232,.82)}
+.pb-dish{font-weight:800;color:#ffd24a}
+.pb-x{
+  position:absolute;right:-8px;top:-8px;width:26px;height:26px;border-radius:50%;padding:0;
+  border:1.5px solid rgba(251,245,232,.3);background:rgba(26,19,15,.94);color:rgba(251,245,232,.7);
+  font-size:11px;line-height:1;cursor:pointer;
+}
+.pb-grid{display:flex;gap:5px}
+.pb-mat{
+  width:42px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  padding:2px 1px;border-radius:10px;border:1.5px solid rgba(251,245,232,.16);
+  background:rgba(251,245,232,.07);cursor:pointer;
+}
+.pb-mat:active{transform:scale(.95)}
+.pb-mat svg{width:26px;height:26px;display:block}
+.pb-mat span{font-size:9px;line-height:1;color:rgba(251,245,232,.85);white-space:nowrap}
+body.bub-clean .pb-mat span{display:none}
+body.bub-clean .pb-mat{height:44px;width:40px}
+.pb-mat.hint{border-color:#ffd24a;box-shadow:0 0 0 2px rgba(255,210,74,.35)}
+.pb-mat.bad{animation:matNo .28s ease-out;border-color:var(--c-red)}
+.pb-dots{display:flex;gap:4px;min-height:8px;align-items:center}
+.pb-dot{width:8px;height:8px;border-radius:50%;background:rgba(251,245,232,.18)}
+.pb-dot.on{background:#8ad06a}
+.pb-dot.spec{box-shadow:0 0 0 1.5px rgba(255,210,74,.85)}
+body.bub-clean .pb-dots{display:none}
+.pb-row{display:flex;align-items:center;gap:6px}
+.pb-btn{
+  border:none;cursor:pointer;border-radius:12px;font-weight:800;color:var(--c-paper);
+  background:var(--c-red);padding:0 16px;min-height:44px;min-width:88px;font-size:var(--t-md);letter-spacing:.06em;
+}
+.pb-btn:active{transform:scale(.96);background:var(--c-red-d)}
+.pb-btn.chop{padding:8px 14px;font-size:var(--t-md)}
+.pb-btn:disabled{background:rgba(251,245,232,.16);color:rgba(251,245,232,.5);cursor:default}
+.pb-btn.ok{background:var(--c-green)}
+.pb-hint{font-size:var(--t-xs);color:rgba(251,245,232,.55);max-width:230px;text-align:center;line-height:1.3}
+body.bub-clean .pb-hint{display:none}
+/* 干净模式：备菜气泡只留食材图标 + 刀/下锅两颗键 */
+body.bub-clean .pb-head{display:none}
+body.bub-clean .pbubble{padding:6px;gap:4px}
+body.bub-clean #custBubs{display:none}
+@keyframes matNo{0%,100%{transform:translateX(0)}30%{transform:translateX(-4px)}60%{transform:translateX(4px)}}
+
 /* ===== 结算 ===== */
 #scResult,#scWin{justify-content:center;align-items:center;padding:calc(6px + var(--safe-t)) 12px calc(6px + var(--safe-b))}
 .res-box{
@@ -1143,7 +1244,7 @@ body.tut-lock #scSet *,body.tut-lock #scSet .btn{pointer-events:auto!important}
 body.tut-lock .btn:not(.tut-hl),
 body.tut-lock .card:not(.tut-hl),
 body.tut-lock .dish:not(.tut-hl),
-body.tut-lock .lane:not(.tut-hl){opacity:.45;filter:saturate(.55)}
+body.tut-lock .lane:not(.tut-hl){opacity:.45}
 body.tut-lock .btn,body.tut-lock .card,body.tut-lock .dish{transition:opacity .18s}
 
 /* 高亮：只加光圈，**绝对不能改 position**。
@@ -1153,7 +1254,7 @@ body.tut-lock .btn,body.tut-lock .card,body.tut-lock .dish{transition:opacity .1
    箭头改用独立的 #tutArrow 元素（见文末 g5-fix），不靠 ::after + 定位。 */
 .tut-hl{
   box-shadow:0 0 0 3px #fff8e6,0 0 0 7px rgba(255,180,60,.95),0 0 30px 6px rgba(255,150,40,.65)!important;
-  border-radius:12px;animation:tutPulse 1.1s ease-in-out infinite}
+  border-radius:12px}
 @keyframes tutArrow{0%,100%{transform:translateY(-4px)}50%{transform:translateY(6px)}}
 @keyframes tutPulse{
   0%,100%{box-shadow:0 0 0 3px #fff8e6,0 0 0 7px rgba(255,180,60,.9),0 0 22px 4px rgba(255,150,40,.5)}
@@ -1301,30 +1402,44 @@ body.fx-off .tut-hl::after{animation:none!important}
 /* ===== 教程引导层：聚光洞 + 跳动手指 =====
    之前只有 .tut-hl 一圈淡光，手机上看几乎无感（玩家反馈“不是引导式了”）。
    现在用超大 box-shadow 把整屏压暗、只留目标区域透亮，再配一个跳动的手指。 */
+/* 教程引导层必须便宜：旧版是 `box-shadow:0 0 0 9999px` + `animation:tutSpotPulse` 在 outline-color 上
+   来回脉冲，于是每帧都要把这块全屏遮罩重画一遍（叠在 WebGL 场景上），真机教程期直接掉帧；
+   现在遮罩只在“目标换位置”时重画一次（16Hz），不做逐帧动画。 */
 #tutSpot{position:fixed;display:none;pointer-events:none;z-index:64;border-radius:14px;
-  box-shadow:0 0 0 9999px rgba(24,12,2,.42);outline:2px dashed rgba(255,214,138,.95);
-  animation:tutSpotPulse 1.1s ease-in-out infinite}
+  outline:2px dashed rgba(255,214,138,.95)}
+*
+  background:rgba(24,12,2,.45)}
 #tutArrow{position:fixed;display:none;pointer-events:none;z-index:65;transform:translate(-50%,0);
-  font-size:26px;line-height:1;filter:drop-shadow(0 2px 5px rgba(0,0,0,.55));
+  font-size:26px;line-height:1;text-shadow:0 2px 5px rgba(0,0,0,.55);
   animation:tutArrowBob 1s ease-in-out infinite}
 #tutArrow.up{animation:tutArrowBobUp 1s ease-in-out infinite}
-@keyframes tutSpotPulse{0%,100%{outline-color:rgba(255,214,138,.98)}50%{outline-color:rgba(255,214,138,.30)}}
+/* tutSpotPulse 已废弃：outline-color 逐帧变化会逼着全屏遮罩同步重绘 */
 @keyframes tutArrowBob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,9px)}}
 @keyframes tutArrowBobUp{0%,100%{transform:translate(-50%,0) rotate(180deg)}50%{transform:translate(-50%,-9px) rotate(180deg)}}
 
-/* ===== 横屏布局收口：放最后一个 style 才能压住前面的基础规则 ===== */
-@media (orientation:landscape){
-  /* 火候拉杆从最左边挪到锅左下的拇指区，并缩矮一截 */
-  .flame-valve{left:calc(50% - 176px);bottom:12px;padding:5px 5px 5px 4px}
-  .fv-track{height:64px}
-  .flame-valve .fv-stops button{font-size:9.5px!important;padding:2px 4px!important}
-  .flame-valve .fv-stops button b{font-size:11.5px!important}
-  /* 提示胶囊上提，不再跟拉杆撞 */
-  .wok-pill{top:calc(100% - 106px)}
-  /* 教程气泡改贴右上：以前占顶部中间，正好盖住客人和街道 */
-  #tutTip{left:auto;right:10px;top:calc(6px + var(--safe-t));bottom:auto;transform:none;
-    max-width:min(300px,34vw);font-size:12.5px;padding:7px 9px}
-}
+/* ===== 横屏布局收口：统一放在文件最后的那个 @media (orientation:landscape) 里
+   （这里以前还有一份火焰/气泡的横屏规则，和文件末尾那份重得到、只改一处会错位，已合并） ===== */
+
+/* ===== 结算页排版收口（短屏也不许叠字） =====
+   历史补丁把 overflow 反复覆写，res-rows 内容一超就溢出去压住下一行：
+   真机截图里「刀工」压住「① 今晚结果」、「带回 ¥2094」压住「新纪录」、
+   目标条压住「场地费/房租」。这里统一收口——三列卡片一律不溢出，
+   提示行单行省略，行高再压一档，保证短屏（348px）也能整页装下。 */
+#scResult .res-box{overflow:hidden}
+#scResult .res-rows,#scResult .res-col2,#scResult .res-stats{
+  overflow:hidden!important;min-height:0;align-content:start;justify-content:flex-start}
+#scResult .res-city-tip{display:block;max-height:16px;margin:0 0 2px!important;padding:2px 6px;
+  font-size:10px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scResult .res-rows .res-grp-ttl{font-size:10.5px;margin:0 0 1px}
+#scResult .res-rows .res-row{padding:1px 0!important;font-size:12px!important;line-height:1.24!important}
+#scResult .res-rows .res-compare{margin:2px 0 0!important;padding:2px 0 0!important}
+#scResult .res-strip{overflow:hidden;align-items:stretch;padding:2px 0;gap:2px}
+/* 勾子区三行压紧：这一行省下来的高度会全部给到第 3 行（1fr），
+   否则短屏上「带回」那行会被卡片底边切掉半行 */
+#scResult .res-compare{padding:4px 8px!important;border-radius:8px}
+#scResult .res-compare{overflow:hidden}
+#scResult .res-compare p.cmp-line{font-size:10.5px!important;line-height:1.22!important;margin:0!important;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -1409,6 +1524,18 @@ body.fx-off .tut-hl::after{animation:none!important}
     <div class="set-row">
       <div><b>现在的进度</b><small id="setStat" class="set-stat">—</small></div>
     </div>
+    <div class="set-row">
+      <div><b>画面提示</b><small>关掉后备菜只剩食材和刀，不显示文字和操作说明。</small></div>
+      <button class="btn ghost" id="bubBtn">开</button>
+    </div>
+    <div class="set-row" style="flex-direction:column;align-items:stretch;gap:6px">
+      <div><b>兑换码</b><small id="codeTip">主播/活动发的码，一个号只能用一次。</small></div>
+      <div class="code-row">
+        <input id="codeIn" type="text" placeholder="YS-XXXX-XXXX" maxlength="14" autocomplete="off"
+               autocapitalize="characters" autocorrect="off" spellcheck="false">
+        <button class="btn" id="codeBtn">兑换</button>
+      </div>
+    </div>
     <div class="set-danger">
       <b>清空存档</b>
       <p>回到第 1 天、¥0、铁锅和车都归 1 级。图鉴、成就、最高带回、当天的采购加成都会清空，<b>没法恢复</b>。</p>
@@ -1479,8 +1606,8 @@ body.fx-off .tut-hl::after{animation:none!important}
       <h2>升级装备</h2>
       <div class="cap">手上 ¥<b id="upMoney">0</b> · 花在能多赚和跑得掉的地方</div>
     </div>
-    <button class="btn ghost" id="upBack">回屋</button>
     <div class="scroll" id="upList"></div>
+    <button class="btn ghost" id="upBack">回屋 · 出去攒钱</button>
   </div>
 </div>
 
@@ -1610,6 +1737,23 @@ body.fx-off .tut-hl::after{animation:none!important}
     </div>
   </div>
 
+  <!-- 备菜台：点菜卡片先进这里（选料 → 切三刀），点「下锅」才真的下锅 -->
+  <div id="prepBub" class="hide">
+    <div class="pbubble" id="pbPick">
+      <button type="button" class="pb-x" id="prepX">×</button>
+      <div class="pb-head"><span class="pb-dish" id="pbDish">—</span><span id="pbTip">挑出主料</span></div>
+      <div class="pb-grid" id="pbGrid"></div>
+    </div>
+    <div class="pbubble hide" id="pbCut">
+      <button type="button" class="pb-x" id="prepX2">×</button>
+      <div class="pb-dots" id="pbDots"></div>
+      <div class="pb-row">
+        <button type="button" class="pb-btn ok" id="btnPrepOk">下锅</button>
+      </div>
+      <div class="pb-hint" id="pbHint">点板子切</div>
+    </div>
+  </div>
+
   <!-- 底部极简悬浮菜架（单行 44px，完全不压铁锅，炒菜时自动半透明微退） -->
   <div class="serve-dock" id="serveDock">
     <div class="shelf" id="shelf"></div>
@@ -1637,6 +1781,7 @@ body.fx-off .tut-hl::after{animation:none!important}
     </div>
     <div class="res-rows">
       <div class="res-city-tip hide" id="resCity"></div>
+      <div class="res-city-tip hide" id="resPrepTip"></div>
       <div class="res-grp-ttl" id="ttlResult">① 今晚结果</div>
       <div class="res-row" id="rowGain"><span>今晚流水</span><span id="resGain">¥0</span></div>
       <div class="res-row loss" id="rowFine"><span>巡检没收</span><span id="resFine">-¥0</span></div>
@@ -1743,13 +1888,20 @@ body.fx-off .tut-hl::after{animation:none!important}
 <script src="src/three.min.js"></script>
 <script src="src/sdkcfg.js"></script>
 <script src="src/env.js"></script>
+<script src="src/audio-data.js"></script>
+<script src="src/codes.js"></script>
 <script src="src/audio.js"></script>
+<script src="src/money-voice.js"></script>
 <script src="src/voice-data.js"></script>
+<script src="src/voice-role.js"></script>
+<script src="src/boss-voice.js"></script>
 <script src="src/voice.js"></script>
 <script src="src/ads.js"></script>
 <script src="src/leaderboard.js"></script>
     <script src="src/cloud.js"></script>
 <script src="src/icons.js"></script>
+<script src="src/figures.js"></script>
+<script src="src/textures.js"></script>
 <script src="src/art.js"></script>
 <script src="src/world.js"></script>
 <script src="src/game.js"></script>
@@ -1909,6 +2061,22 @@ body.fx-off .tut-hl::after{animation:none!important}
 } /* 微收图鉴项内距，让 3 条在 360px 横屏下完整露全无需滚动 */
 
 /* 竖屏 · 结算与纪录 */
+
+/* 矮屏（横屏手机 375~430 高）：首页整块压到一屏内，
+   四个次级按钮并成一行，避免“设置/采购”贴到屏幕下沿被切 */
+@media (max-height:440px){
+  .home-box{padding:9px 12px;gap:5px}
+  .home-money{font-size:var(--t-lg)}
+  .home-sub{font-size:10px}
+  .home-hint,.home-goal{font-size:10px}
+  .ad-cta{padding:5px 8px;gap:2px}
+  .ad-cta-main{font-size:var(--t-sm)}
+  .ad-cta-sub{display:none}
+  #btnGo{height:36px;font-size:var(--t-sm)}
+  .home-box .home-actions{gap:6px;margin-top:0;grid-template-columns:repeat(4,1fr)}
+  .home-box .home-actions .btn{height:31px;padding:0 4px;font-size:11px;letter-spacing:0}
+  .home-box .home-actions .btn small{display:none!important}
+}
 </style>
 
 <style id="r3-fix">
@@ -2807,12 +2975,50 @@ body.verb-flip-mode #btnToss{display:none!important}
 
 /* ===== 手感收口（用户 2026-12-03：7 项里的 1/2/3/4/5/7）===== */
 @media (orientation:landscape){
-  .flame-valve{left:calc(50% - 182px)!important;bottom:46px!important;padding:4px 4px 4px 3px;gap:4px}
-  .fv-track{height:84px}
+  /* 三块各归各位：左火 · 中锅+菜单 · 右料+收摊。
+     火候阀原来挂在 50%-182px（屏幕中偏左、压在桌沿和铁锅之间），既挡视线又离拇指远；
+     现在贴左边缘，和右边的撒料/收摊形成对称，中间整块让给 3D 铁锅。 */
+  .flame-valve{left:8px!important;bottom:66px!important;padding:5px 7px 5px 5px!important;gap:6px!important}
+  .fv-track{height:92px}
+  .flame-valve .fv-stops{height:92px;gap:3px}
+  .flame-valve .fv-stops button{height:28px;min-width:44px;padding:2px 6px}
+  .flame-valve .fv-stops button b{font-size:12px}
+  .flame-valve .fv-stops button i{font-size:9px;opacity:.8}
+  /* 菜架居中：不再拉满整条底边，而是收成刚好包住菜的胶囊、钉在屏幕中线上。
+     以前 left:12/right:78 变成一根横贯全屏的深色长条，菜却从左排，右边空一大截。
+     窄屏用 max-width 夹住，超出的菜仍在 shelf 里横向滑动（safe center 保证不裁左边的菜）。 */
+  #scServe .serve-dock{left:50%!important;right:auto!important;width:max-content!important;
+    max-width:calc(100% - 168px)!important;transform:translate(-50%,0)!important}
+  #scServe .serve-dock.cooking{transform:translate(-50%,4px)!important}
+  #scServe .serve-dock #shelf{justify-content:center;justify-content:safe center}
+  /* 提示胶囊上提，不再跟拉杆撞 */
   .wok-pill{top:calc(100% - 106px)!important}
+  /* 教程气泡改贴右上：以前占顶部中间，正好盖住客人和街道 */
   #tutTip{left:auto!important;right:10px!important;top:calc(6px + var(--safe-t))!important;bottom:auto!important;
     transform:none!important;max-width:min(300px,34vw)!important;font-size:12.5px;padding:7px 9px}
 }
+
+/* 回屋按钮改到面板底部，铺满一行。
+   原来它钉在面板右上角，正好被平台注入的“内部开发测试”浮层盖住：
+   点不到 → 新手在教程第 11 步（买不起升级）只有这一条退路，于是彻底卡死。
+   这里用 !important + 放在样式表最末尾，盖住前面三处定位。 */
+#upBack{
+  position:static!important;
+  inset:auto!important;
+  top:auto!important;
+  right:auto!important;
+  bottom:auto!important;
+  width:100%!important;
+  height:30px!important;
+  min-height:30px!important;
+  margin:6px 0 0!important;
+  padding:0 12px!important;
+  flex:0 0 auto!important;
+  z-index:auto!important;
+}
+
+  /* 备菜时把底部菜架收掉：砧板特写下它只会挡住「下锅」按钮 */
+  #prepBub:not(.hide) ~ .serve-dock{opacity:0;pointer-events:none}
 </style>
 
 </html>

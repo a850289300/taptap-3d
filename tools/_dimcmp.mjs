@@ -1,0 +1,18 @@
+import { chromium } from 'file:///C:/Users/baochuan/AppData/Roaming/npm/node_modules/openclaw/node_modules/playwright-core/index.mjs';
+const b = await chromium.launch({ headless: false, channel: 'chrome', args: ['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--disable-features=CalculateNativeWinOcclusion'] });
+const p = await b.newPage({ viewport: { width: 844, height: 390 } });
+await p.goto('http://127.0.0.1:8788/', { waitUntil: 'load' });
+await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
+await p.reload({ waitUntil: 'load' });
+await p.waitForTimeout(1500); await p.mouse.click(400, 200);
+await p.waitForTimeout(2200);
+const avg = () => p.evaluate(() => { const c = document.querySelector('canvas'); const g = c.getContext('webgl2') || c.getContext('webgl'); return 'webgl-blank'; }).catch(() => 'n/a');
+const shot = async (n) => { await p.screenshot({ path: `.run/local/shots/${n}.png` }); };
+await shot('cmp-tut');
+await p.evaluate(() => { window.UI.tutOff && window.UI.tutOff(); });
+await p.waitForTimeout(500);
+await shot('cmp-off');
+await b.close();
+const fs = await import('fs');
+const P = await import('./png.js').catch(() => null);
+console.log('两张已存，用像素比一下亮度');

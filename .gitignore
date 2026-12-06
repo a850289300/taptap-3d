@@ -2,3 +2,6 @@
 node_modules/
 tieguo/_obsolete/
 *.zip
+233/dist/
+.233-agent/
+assets/store/*.psd

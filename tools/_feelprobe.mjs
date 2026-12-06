@@ -1,0 +1,21 @@
+// 探针：sandbox 里怎么点亮备菜
+import { chromium } from 'file:///C:/Users/baochuan/AppData/Roaming/npm/node_modules/openclaw/node_modules/playwright-core/index.mjs';
+const browser = await chromium.launch({ headless: false, channel: 'chrome', args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--use-gl=angle', '--use-angle=d3d11'] });
+const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+page.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 160)); });
+await page.goto('http://localhost:8788/', { waitUntil: 'load' });
+await page.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
+await page.goto('http://localhost:8788/', { waitUntil: 'load' });
+await page.waitForTimeout(1600);
+console.log('pre', await page.evaluate(() => ({ phase: window.Game.S.phase, tut: window.Game.S.tutDone })));
+await page.evaluate(() => { window.Game.S.tutDone = 1; document.querySelectorAll('.modal.show, #tut.show').forEach((m) => m.classList.remove('show')); document.body.classList.remove('tut-lock'); window.Game.enterCookSandbox(); });
+await page.waitForTimeout(2600);
+console.log('sandbox', await page.evaluate(() => ({ phase: window.Game.S.phase, q: (window.Game.day().queue || []).length, prep: !!window.Game.prepState() })));
+console.log('spawn', await page.evaluate(() => { const W = window.World; W.spawnCustomer(0, W.ST.queueZ - 1.8, 'normal'); return (window.Game.day().queue || []).length; }));
+await page.waitForTimeout(1500);
+console.log('after spawn', await page.evaluate(() => { const d = window.Game.day(); return { q: (d.queue || []).length, want: d.queue && d.queue[0] && (d.queue[0].dish ? d.queue[0].dish.id : d.queue[0].want) }; }));
+console.log('tapDish(2)', await page.evaluate(() => { try { const r = window.Game.tapDish(2); return { r: r, prep: JSON.parse(JSON.stringify(window.Game.prepState() || null)) }; } catch (e) { return 'ERR ' + e.message; } }));
+await page.waitForTimeout(800);
+console.log('state', await page.evaluate(() => JSON.parse(JSON.stringify(window.Game.prepState() || null))));
+await browser.close();

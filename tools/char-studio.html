@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>人物工作室 · character studio</title>
+<style>
+  html, body { margin: 0; background: #14161c; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<script src="../tieguo/src/three.min.js"></script>
+<script src="../tieguo/src/art.js?v=99"></script>
+<script>
+/* 人物工作室：把 Art.person() 单独拉到灯箱里，近景看细节。
+   ?mode=lineup  一排 6 人全身（默认）
+   ?mode=portrait 特写：头肩 + 头 + 手
+   ?mode=turntable 单人四个角度
+   ?seed=N 固定随机（person 里大量 Math.random，不钉种子每次都不一样）
+*/
+(function () {
+  var T = window.THREE, A = window.Art;
+  var q = new URLSearchParams(location.search);
+  var mode = q.get('mode') || 'lineup';
+  var seed = +(q.get('seed') || 7);
+  var faceQ = q.get('face');
+  var hairQ = q.get('hair');
+  var hatQ = q.get('hat');
+  var opt = {};
+  if (faceQ) opt.face = +faceQ;
+  if (hairQ) opt.hair = hairQ;
+  if (hatQ) opt.hat = hatQ;
+  if (q.get('chibi')) opt.chibi = 1;
+  opt.hold = null; opt.noBag = true;
+
+  /* 钉住 Math.random：人物生成里有几十处随机（衣服/脸/发型/鞋/手里拿的东西） */
+  var s0 = seed >>> 0;
+  Math.random = function () {
+    s0 = (s0 * 1664525 + 1013904223) >>> 0;
+    return s0 / 4294967296;
+  };
+
+  var renderer = new T.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(2);
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  if (renderer.outputColorSpace !== undefined) renderer.outputColorSpace = T.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
+
+  var scene = new T.Scene();
+  scene.background = new T.Color(0x1b1e26);
+
+  /* 灯箱：主光 + 侧补 + 背逆，标准人像三点光 */
+  var hemi = new T.HemisphereLight(0xdfe8ff, 0x30271f, 0.85);
+  scene.add(hemi);
+  var key = new T.DirectionalLight(0xfff2dd, 2.1);
+  key.position.set(2.4, 3.4, 3.2);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.near = 0.5; key.shadow.camera.far = 14;
+  key.shadow.camera.left = -3; key.shadow.camera.right = 3;
+  key.shadow.camera.top = 3; key.shadow.camera.bottom = -1;
+  key.shadow.bias = -0.0012;
+  scene.add(key);
+  var fill = new T.DirectionalLight(0xa9c8ff, 0.75);
+  fill.position.set(-3.0, 1.8, 1.6);
+  scene.add(fill);
+  var rim = new T.DirectionalLight(0xffd9a8, 1.35);
+  rim.position.set(-1.4, 2.2, -3.4);
+  scene.add(rim);
+
+  var floor = new T.Mesh(new T.PlaneGeometry(40, 40),
+    new T.MeshStandardMaterial({ color: 0x2a2d36, roughness: 0.95 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.001;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  var camera = new T.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 200);
+
+  function put(p, x, rz) {
+    p.position.set(x, 0, 0);
+    p.rotation.y = rz || 0;
+    scene.add(p);
+    return p;
+  }
+
+  if (mode === 'head') {
+    /* 纯头部特写：只放一颗头，专门看五官 */
+    var hp = A.person(Object.assign({}, opt, { h: 1.68 }));
+    scene.add(hp);
+    hp.rotation.y = 0.14;
+    var hy = hp.userData.headY;
+    camera.fov = 22;
+    camera.position.set(0.06, hy + 0.03, 0.86);
+    camera.lookAt(0, hy + 0.005, 0);
+  } else if (mode === 'portrait') {
+    /* 三个近景：头肩（1.6m 处 35mm 等效）/ 头特写 / 手部 */
+    var a = put(A.person(Object.assign({}, opt, { face: opt.face == null ? 3 : opt.face })), 0);
+    var b = put(A.person(Object.assign({}, opt, { face: opt.face == null ? 5 : opt.face, hair: opt.hair || 'pony' })), 1.15);
+    var c = put(A.chaser(), 2.3);
+    a.rotation.y = 0.18; b.rotation.y = -0.1;
+    camera.fov = 26;
+    camera.position.set(1.15, 1.62, 2.35);
+    camera.lookAt(1.15, 1.55, 0);
+  } else if (mode === 'turntable') {
+    var p = A.person({ face: +(q.get('face') || 3), hold: 'phone' });
+    var g = new T.Group();
+    for (var i = 0; i < 4; i++) {
+      var cl = A.person({ face: (i + 1), hold: null, chibi: opt.chibi });
+      cl.position.set(-1.05 + i * 0.7, 0, 0);
+      cl.rotation.y = 0.55 - i * 0.12;
+      g.add(cl);
+    }
+    scene.add(g);
+    camera.fov = 30;
+    camera.position.set(0, 1.5, 3.1);
+    camera.lookAt(0, 1.35, 0);
+  } else {
+    /* 一排 6 人：不同体型/发型/穿衣，看整体剪影是否够细 */
+    var specs = [
+      { build: 'normal', hair: 'short', face: 1 },
+      { build: 'thin', hair: 'pony', face: 4 },
+      { build: 'fat', hair: 'bun', face: 6 },
+      { build: 'normal', hair: 'short', face: 2, hat: 'cap' },
+      { build: 'thin', hair: 'bun', face: 5, style: 'hoodie' },
+      { build: 'normal', hair: 'pony', face: 7, style: 'stripe' }
+    ];
+    specs.forEach(function (sp, i) {
+      var p = A.person(Object.assign({ chibi: opt.chibi }, sp));
+      p.position.set(-2.45 + i * 0.98, 0, 0);
+      p.rotation.y = 0.42 - i * 0.16;
+      scene.add(p);
+    });
+    camera.fov = 32;
+    camera.position.set(0, 1.35, 4.35);
+    camera.lookAt(0, 1.15, 0);
+  }
+
+  var t0 = performance.now();
+  function loop() {
+    var t = (performance.now() - t0) / 1000;
+    scene.traverse(function (n) {
+      if (n.userData && n.userData.steam) n.userData.steam.update && n.userData.steam.update(0.016);
+    });
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  }
+  loop();
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>

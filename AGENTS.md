@@ -64,3 +64,9 @@
 | 包体 | `package_id` 222802（462KB，ready）|
 | 版本 | `version_id` 590509（横屏，**草稿未提审**）|
 | 旧项目（只读） | `D:\taptap\夜市暴富-h5`（app 1073718，已下架）|
+
+<!-- BEGIN 233 (auto-managed) -->
+## 233 Agent Toolchain (project-scoped)
+
+Read .233-agent/233-skill.md, then run ./.233-agent/233 check.
+<!-- END 233 -->

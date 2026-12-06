@@ -114,6 +114,57 @@ d14 23单 ¥91,492 → 存301,601（deco3）
 
 构建：`node tools/build.js` → 2477.2KB。
 
+## 铁板鲏鱼无法出锅（2026-12-04 凌晨，已修，发包 694897）
+
+用户原话：`铁板鲏鱼无法出锅`。
+
+**根因（纯 UI 死局，逻辑本身是好的）**：`tieguo/src/ui.js` 每帧刷新三个动作键，两个条件叠在一起就成了“永远没有出锅键”：
+- `#btnPlate` 被无条件 `classList.add('hide')`（旧版遗留，出锅入口早就不使用它了）；
+- `#btnToss`（熟了会变「出锅」）的条件是 `...(&& !(D.dish && (D.verb === 'flip' || D.verb === 'fry')))` —— **flip/fry 类整类被排除**；
+- `#btnFlip`（翻面/捞）在这一类里无条件显示，且它永远只调 `G.stir(1)`。
+
+结果：鲏鱼、牛柳、油炋豆腐这类，熟度到 100 也没有任何一个能点的出锅键。实测脚本 `tools/_squid.mjs` 里 `Game.canPlate()` 在 t=9s 就已经 true，但三个键分别是 hidden/hidden/shown。
+
+**修法**（`ui.js` 两处）：
+- `#btnFlip` 的 `fbShow` 加 `&& !canServe` —— 熟了就把位置让出来；
+- `#btnToss` 的 `tsShow` 改成 `(!D.dish || !(flip/fry) || canServe)` —— 熟了就算 flip/fry 也显示。
+
+现在只存在“一个动作键”：未熟 flip/fry →「翻面 N/N」/「炸到冒泡」；熟了 →「✅ 出锅」。
+验证输出：`t=9 {..."can":true,"flip":"hidden","toss":"shown","tossLbl":"✅ 出锅"}`，随后 `#btnToss.click()` → `afterDish:null, served:1`。
+
+**发新包**：build 3886.8KB → zip 2024.5KB → **package_id 694897**（未绑版本、未提审），自测码 `.run/qr694897.png`。
+新增工具：`tools/_squid.mjs`（鲏鱼出锅探测）、`tools/_lastpkg.mjs`（取最新包 id 并写入 `.run/qrdata.json`，避开 PowerShell 重定向写 UTF-16 的坑）。
+
+## 教程第 11 步死锁（2026-12-03 晚，已修，并发包 692140）
+
+用户截图反馈原话：`到这一步拉住无法继续了` —— 升级面板里 11/11，提示“钱还不够”，整屏卡住出不去。
+
+**两个叠加的根因**：
+1. `ui.js` 第 11 步 `done()` 只认“买了升级”或“已经出门”（`S.phase` 变成 ride/serve/...）。
+   可教程第一晚结束时手上只有 ¥1252，最便宜的锅差 ¥748，三轮车差 ¥248 —— 手滑的话一样都买不起，`done` 永远不成立。
+2. **唯一退路`#upBack`（回屋）被平台浮层盖住**：三处 CSS 都把它钉在面板右上角（`index.html:406`、`2052`、`2336`），
+   而 TapTap 运行时会在右上角注入“当前版本仅用于内部开发测试”的提示框，`elementFromPoint` 实测命中的是平台浮层，不是按钮 → 点不动。
+
+**修法**：
+- `index.html`：`#upBack` 改成面板**底部整行按钮**（样式表最末尾用 `!important` 覆盖前三处定位），文案改「回屋 · 出去攒钱」。
+- `ui.js` 第 11 步：新增 `tutUpSeen`。`scUp` 时置 true，之后回到 `scHome` 超过 600ms 就算过 ——
+  “打开看过升级面板 + 回屋”即视为完成，买不买得起不再卡人。`selFn` 在“一样都买不起”时改指 `#upBack`（不再指一个点不动的行），
+  `textFn` 改说「这些还都买不起 —— 点下面『回屋 · 出去攒钱』」。
+- 验证工具 `tools/_tutprobe.mjs`：`UI.__tutGo(10)` + 钱 1252 造出真实处境，断言三件事：
+  `hitIsBack: true`（按钮真能点，不被遮）、点一下后 `scr=scHome / active=false / i=11 / tutDone=true`（教程正常结束）。
+- 回归：`build` 3886.5KB、`regress.mjs` 全流程 0 错误 FPS 143。注意：**`regress.mjs` 需先 `node tools/serve.js`（8788）**，否则 `ERR_CONNECTION_REFUSED`。
+- 发新包：`.run/tieguo.zip` 2024.4KB → **package_id 692140**（仍只上传、未绑版本、未提审），自测码 `.run/qr692140.png`。
+
+## 上传与验证（2026-12-03 晚，只上传、未提审）
+
+- 用户当次指令：`你先打包上传，但是不要提审` → 只执行 build → package → upload-h5-package。
+- **修了一个必现的打包坑**：`tools/package.js` 自己的 `FILES` 列表漏了新增的 `src/textures.js`（画风 A 拆分出来的程序化贴图模块），构建断言直接 `未内联的 script，上传后必然 404` exit 1。已补在第 12 项（`figures.js` 之后），与 `tools/build.js` 的列表保持一致。教训重申：**新增 src 文件必须两个列表一起加**。
+- 构建：`node tools/build.js` → `.run/local/index.html` 3885.1KB（SDK 注入 adRewarded/adInterstitial `1054323`、leaderboard `hlirgnz1fxsnhj100n`）。
+- 打包：`node tools/package.js` → `.run/tieguo.zip` **2023.8KB**（2,072,389 字节；比上一包 671329 的 1118KB 大约翻倍，因为 7 张立绘 + 程序化贴图模块进包了）。
+- 上传：`node tools/safe-cli.js upload-h5-package .run/tieguo.zip --dev-id 415251 --app-id 1098682 --screen-orientation 0 --yes` → **`package_id 691788`**（回执里 `readinessCheck.bound=false`、`bindable=true`）。
+- 自测码：`.run/qrdata.json` 改成 `{"package_id":691788}` → `node tools/safe-cli.js test-qr-code --data "@.run/qrdata.json" --dev-id 415251 --app-id 1098682 -o .run/qr691788.png`（注意：`test-qr-code` 需要 `--dev-id`，只给 `--data` 会报 `--dev-id is required`）。
+- **没有执行** `create-h5-package-version` / `select-package` / `submit-app-review`；包只是躺在包列表里，线上版本未动。
+
 ## 上传与验证（2026-12-01 晚）
 
 - **包体已上传，未提审**：`node tools/safe-cli.js upload-h5-package .run/tieguo.zip --dev-id 415251 --app-id 1098682 --screen-orientation 0 --yes`
@@ -131,13 +182,17 @@ d14 23单 ¥91,492 → 存301,601（deco3）
 ### 本轮修的 bug
 
 - **弹珠台图鉴被挤成半张**（横屏 341px 高）：`index.html` 给 `#scBoard #dexList .dex` 加紧凑规则、隐藏第二条描述行 → 一屏 2 张 + 第三张可滑，截图 `.run/j-board2.png`。
-- **天空一条红带**：`art.js` 棚布 `awning.position` 从 `(-0.14, 2.78, 0)` 抬到 `(-0.30, 2.96, 0)`，横屏不再被棚沿切出红色横条（`.run/s-awning.png`）。
+- **天空一条红带（彻底修，取代上一条只抬高度的临时方案）**：棚布不是位置问题——摆摊机位就在棚下，相机离棚布 0.3m、只差 0.5m 高，整块条纹棚布会被压成横贯 `y 0.10~0.22` 的红带。现在 `art.js` 把 `awning` + `valance` 装进 `roof` 组（`stallParts.roof`），`world.js` 的 `setPose()` 在 `serve`/`alert` 机位隐藏它（和 4 根立柱同样处理），支摊/结算/骑行机位照旧显示。验证：`.run/scene/band-844x390-0.png`（摆摊无红带）、`band-setup.png` / `band-result.png`（棚布仍在）。
 
 ### 验证方式（复现用）
 
 | 脚本 | 作用 |
 |---|---|
-| `.run/smoke-prod.mjs` | 走 home→up→pick→serve→alert→result→board→home，`errs []`，云榜 `submit` 持到 `hlirgnz1fxsnhj100n` |
+| `tools/_resultshot.mjs <tag>` | 跑 3 单不同备菜（河粉/炒面/臭豆腐）后 `Game.__settle('escape')`，拍结算页 + 打印文案（验证刀工艺行） |
+| `tools/scenes-shot.mjs <tag>` | 首页/炒菜/顾客近景/夜街/设置/骑车 六张（顺序已修正，不会卡弹窗） |
+| `tools/prep2-shot.mjs <tag> <索引列表>` | 指定菜走备菜流程出图；索引 `0 rice,1 egg,2 noodle,3 chowmein,4 stinky,5 bean,6 hotsour,7 squid,8 tofu,9 chicken,10 scallop,11 beef` |
+| `tools/_bandprobe.mjs 844 390 serve` | 摆摊机位出图 + 列出压住画面上沿的网格（投影包围盒）。修棚布/遮挡类问题时先跑它 |
+| `tools/_probe.mjs` | 只进一次摆摊场景，抓 pageerror + 扫全场材质（`map` 传错成材质就报 `bad`），改材质后快验 |
 | `.run/cook-prod.mjs` | 真鼠标路径下锅/翻炒/扬手出锅（`#shelf button.dish`，不是 `data-dish="0"`） |
 | `.run/cloud-check2.mjs` | 弹珠台图鉴排版断言 + 截图 |
 | `.run/shot-serve.mjs` | 棚布 fix 后 serve 截图 |
@@ -519,3 +574,310 @@ d14 23单 ¥91,492 → 存301,601（deco3）
 - **教程引导层**：`#tutSpot`（超大 box-shadow 压暗整屏、只留目标透亮）+ `#tutArrow`（跳动手指，目标贴顶时自动翻转朝上），由 `ui.js` 的 `tutSpot()/tutSpotOff()` 驱动，16Hz 跟随目标。
 - 上传：`upload-h5-package` → **package_id 667862**（zip 1087.3KB）。自测二维码：`node tools/safe-cli.js test-qr-code --data "@.run/qrdata.json" -o .run/qr667862.png`。
 - 真机入口（可直接发用户）：`https://www.taptap.cn/qrcode/miniapp?id=tapmcc8gmbio0i1ggf&type=develop&version_id=667862`
+
+## 备菜 v2.4（本机这一轮）：三种做法 + 鸡蛋/鱿鱼实装
+
+方案文档：`docs/PREP-FLOW-v2.md`（v2.4 一节有完整三表）。
+
+- **锅柄上的手删掉**（用户：「那个手就不要了吧，太突兀了」）——`art.js` 里 `makeFist()` / `skinHand` 整段移除。
+- **备菜判定从「只有切段」扩成按 `act` 选做法**：`PREP_3D = { bean: 'cut', coldnoodle: 'egg', squid: 'peel' }`，`PREP_ACT` 给每种动作的 `max` / 单位；进度量 `D.prep.prog` 取代原来的 `pieces`，`step` 从 `'cut'` 改名 `'work'`。
+  - `cut`（豆角）：点一下段数 ×2（1→2→4→8），8 段封顶，spec 4 段。
+  - `egg`（烤冷面）：点一下 ①磕开（蛋壳倒板两侧、两粒黄落盆底）②打散（盆里金黄蛋液 + 筷子），spec 2 下。
+  - `peel`（铁板鱿鱼）：点一下拎起来抖一下、抹掉膜（整条换成白净皮、身子鼓一丝），spec 1 下。
+- **视觉**：`art.js` 新增 `prepEgg`（奶白搪瓷盆 + `TorusGeometry` 深蓝口边 + 盆底、`eggWhole`/`eggCracked`/`eggLiquid` 三态）、`prepSquid`（带紫褐斑的身子 + 头 + 触须 + 尾尖，`prepSquidTex(clean)` 两套贴图）。`world.js` 新增 `applyPrepLook(prog)` 统一按进度刷长相；刀只在 `cut` 时摆出来；鸡蛋/鱿鱼的点击反馈分别是「碗轻颤 + 筷子转」「拎起来抖一下」。
+- **UI**（`ui.js`）：`pb-dot` 点数跟着 `act`（8/2/1），金圈标 spec；提示行按动作切文案（点板子切 / 磕蛋 / 打散 / 抹膜），`step === 'cut'` 的判断统一改成 `'work'`。
+- **验证**：`node tools/prep2-shot.mjs <tag> <菜序号,逗号分隔>`（0 炒饭=无备菜直接下锅、1 冷面=egg、5 豆角=cut、7 鱿鱼=peel）；三种都跑到「下锅 ✓」，`prepWin` 1.08 / 1.037 / 1.08，ERR 0。`node tools/regress.mjs` 全流程仍通（0 console 错误、FPS 137）。
+- 未做：其余 9 道菜的备菜（河粉/臭豆腐/麻婆豆腐/辣子鸡/牛柳 = cut 类只差道具与贴图；米线/炒面 = rinse；扇贝 = peel 复用鱿鱼那套）。
+
+## 2026-xx-xx 备菜 v2.5：11 道菜全部接入
+
+- `game.js`：`PREP_3D` 扩到 11 道（cut 6 / egg 1 / rinse 2 / peel 2），新增 `rinse` 动作（max 2）；`MATS[*].tap` 存每道菜的点击动词；`prepFinish` 的 8 块不再扣窗口。
+- `art.js`：新增 `prepGrainTex()`（sheet/pores/fiber/smooth 四种笔触）、`cutSet()`（整料 + 2/4/8 三档）、`rinseSet()`（干束/泡开/水面/水珠）、扇贝（下壳+放射肋+柱肉+橙裙边+可翻的上壳）。
+- `world.js`：`prepShow()` 改成按菜切道具（`eachPrepProp` 先全隐），`applyPrepLook()` 增加 rinse / 扇贝分支。
+- `ui.js`：提示语与判定飘字改用 `st.tap`，rinse 有「泡开了 · 再沥水」「过好水了」。
+- 工具：`tools/prep2-shot.mjs` 支持 0–11 全菜、按 spec 自动多点几次（切菜最多 3 下）。
+
+## 2026-xx-xx 画风收口 A+B（不做 C：立绘不换 3D）
+
+背景：`docs/PREP-FLOW-v2.md` 定下“手绘立绘 billboard + 低多边场景”，实机看有两道缝，按三档方案做了 A、B，**C（立绘改 3D 低多边角色）明确不做**——玩家镜头距离 2~8m，立绘在轮廓和情绪上更划算，C 花一周只换来“内部一致性”。
+
+**A（低成本收口）**
+- 砧板：`prepBoardTex()` 底色调深到 `#6e4520`，亮筋/刀痕透明度减半（旧版 0.22 的“白线”在大光下会变成白色刮痕），`prepMat.board` 加 `color: 0xb89674` 压回台面色阶。
+- 菜刀：`prepMat.blade` 换成拉丝金属贴图（原来纯色）。
+- **立绘跟随灯光**：`art.js` 新增 `addFigureLight(x, z, r)` / `figureLit(x, z)` / `FIG_COLD` / `FIG_WARM`；`figureFade()` 每帧按立牌脚下亮度把 `SpriteMaterial.color` 在冷暗 `0x9aa2bc` ↔ 暖亮 `0xd9c3a6` 之间插值。`world.js` 在摊位灯 + 三盏街灯处登记亮区。效果：站摊位灯下的顾客偏暖亮，街心的行人偏冷暗。
+
+**B（街景道具追精度）**
+- `art.js` 新增 `propMats()`（缓存 `PM`）：程序化烘焙混凝土 / 树皮 / 叶簇 / 橡胶 / 拉丝金属 / 铸铁 / 车漆 / 车窗 / 塑料 / 红漆 十种贴图，颜色全走 `material.color` 乘法（同一张贴图出蓝车白车红车）。
+- 换掉：行道树（分簇叶冠 + 斜枝 + 树池）、垃圾桶（三色塑料）、消防栓（红漆 + 铜顶）、电线杆（混凝土 + 水泥墩）、井盖（铸铁环纹）、路缘石（`M.curb` 加石纹）、**停靠的车**（车漆渐变 + 车窗反光带 + 腰线 + 后视镜 + 车牌 + 橡胶胎 + 拉丝轮毂）。
+- 远景楼群保持纯色（LOD 段，正当）。
+
+**踩坑**：`map:` 传成材质而不是贴图 → 每帧 `refreshMaterialUniforms` 抛 `Cannot read properties of undefined (reading 'elements')`。`propMats()` 现在额外导出 `brushedTex` / `paintTex` 两个贴图给需要“贴图”的地方。
+**验证**：`tools/_probe.mjs <tag>`（只进一次 cook 场景抓 pageerror + 扫全场景材质）→ `bad: []`；`node tools/regress.mjs` 0 错误、FPS 145。截图 `.run/scene/t4-cook.png`（馅板色阶 + 车 + 树）、`cc-ride.png`（骑车看街景）。
+
+**本轮新做**：
+- **刀工进结算**：`game.js` 在 `startDish()` 把 `prepBonus.txt` 接到 `D.prepTxt`，`plate()` 里只要真的交单（`front`）就累进 `D.prepTally`，结算 payload 多一个 `prep` 字段；`ui.js showResult()` 读它渲染 `#resPrepTip`（取前 2 条 + ×N）。现在结算页左上会写「🔪 今晚刀工：规格正合 · 4 段 ×2 · 过好水 · 顺滑」。
+- **飘字报段数**：`ui.js chopOnce()` 重写——切类每刀都报「切成 N 段」，合规格「正合规格 · N 段」，到头「切到头了 · N 段」；蛋/过水/收拾仍报阶段词。
+- **立绘不再发灰**：`art.js figureFade()` 的淡出区间从 `1.6~3.2m` 收到 `1.05~1.9m`。摆摊机位到排首顾客约 2.4m，原来正好落在半透明区间，整排顾客被蒙成灰白；现在 1.9m 外全是实心。
+
+**已完成（前一轮）**：
+- **泡开的粉/面与臭豆腐偏浅（根因不是配色，是水面板）**：`rinseSet()` 里湿料原来在 `y=0.018`，**低于水面（`y=0.027`，半透明 `depthWrite:false`）**，水板整层蒙在料上，“泡开就变浅”就是这么来的。现在湿料抬到 `0.029~0.034`（露出水面），水面颜色压到 `0x6b8f9c / opacity .30`。同时把淀粉类 albedo 整体压暗一档：`noodle` `#e4d5b8→#a6845a`（roughness .52→.66）、`doughWet` `#d5b478→#a5742c`、`glassWet` `#c6b090→#8d7144`、`stinky` `#3b372b→#2a271f`。原因：备菜台是强顶光，水平面会烧到过曝，浅 albedo 直接糊成白纸；同一光源下臭豆腐压暗后立刻读得出。验证：`.run/scene/c5-noodle-3tap2.png`（河粉不再是白纸条）、`c4-chowmein-3tap1.png`（面浮在水面上）、`c3-stinky-2onboard.png`（臭豆腐发灰绿带孔）。
+- **`tools/scenes-shot.mjs` 卡在设置弹窗**：旧顺序先拍 `set` 再拍 crowd/street/ride，设置页一打开就再没关，后三张全被弹窗盖住（而且已经 `enterHome()`，`customerSlot(1)` 也不在炒菜场景里）。改成：cook → crowd → street（都在沙箱里只挪调试机位）→ set（拍完 `#setBack` 关掉）→ home → ride。现在五张都可用（`.run/scene/fix-*.png`）。
+
+**截图提醒**：本作是横屏锁定，竖屏 390×844 会盖「请把手机横过来」遮罩，机位/投影探测必须用 844×390 以上横屏视口（`tools/_bandprobe.mjs` 的 `W H` 参数）。
+
+## 抹膜/刷洗：从"点一下"改成"按住来回搓"（2026-12-04）
+
+**用户原话**：`现在清洗鱿鱼的那个前置动不够精细，就点击一下就结束了，希望的可能就是一种带操作的，比如说。你需要拿刷子或拿水冲洗一下之类的这种精细化的动作。`
+
+- **交互**：`ui.js bindPrep()` 里 `pointerdown` 遇到 `act === 'peel'` 只记录起点、不再直接 `chopOnce()`；新增 `pointermove` 累计拖动行程，`pointerup/cancel` 收尾。左右搓算满、上下打 3.5 折（`d = |dx| + |dy| * 0.35`）。
+- **行程**：`game.js` 新增 `var RUB_PER = 520;` + `prepRub(px)` —— 攒满 520px 才算完成一下，返回 `0~1`（进行中）或 `'done'`（这时 UI 才调 `chopOnce()`）。点一下 → 实测 `prog` 仍是 0；三趟来回（约 720px）→ `prog 1`、`下锅 ✓`。`prepState()` 多回一个 `rub`。
+- **刷子**：`art.js` 新增 `prepBrush`（木柄 + 深棕刷背 + 6 根刷毛），刀只在 `act==='cut'` 摆、刷子只在 `act==='peel'` 摆。`world.js` 每帧让刷子按 `rub` 左右晃（基准 x=-0.130，范围 -0.152~-0.108 —— 鱼半径 0.046，基准写 -0.090 会压住鱼身，踩过）。
+- **三档材质**：`prepMat2` 新增 `squidHalf`（`0xd9b3ac` 正在搓）、`squidClean` 改成近白无贴图（`0xf2e6de`）。`World.prepSetRub(r)` 按**面积权重**推进：身子 0→60%、头→76%、尾鳍→86%、6 根触须分剩下 14%。**坑**：`prepSquidSkin.meshes` 就是鱿鱼本体，早先按段位 `visible=false` 直接把整只鱼隐藏了（截图里砧板上只剩刷子）；现在是换材质、不隐藏。
+- **提示**：气泡 `#pbHint` 对 peel 走 `按住来回搓：抹膜（46%）`，`prepWatch` 的 `prepKey` 加了 `Math.round(rub*10)`，否则百分比不刷新。
+- **回归**：`node tools/regress.mjs` 0 错误、FPS 145。探针 `node tools/_rub.mjs <tag>`（点一下 → 三趟搓 → 读 `prog/rub/hint`，截图 `.run/scene/<tag>-p1..p3/-done.png`）。
+- **调试口**：`World.stallPartsForDebug()` + `tools/_preplist.mjs`（打印备菜台所有可见 mesh 的几何/世界坐标/尺寸，用来查"多出来的物件"）。
+- **发新包**：`node tools/build.js` → 3892.1KB，`node tools/package.js` → 2026.4KB，upload → **package_id 696688**（只上传、未绑版本、未提审），自测码 `.run/qr696688.png`。
+## 抹膜：刷子真的压上去（A 方案，2026-12-04）
+
+**背景**：上一版刷子只是"摆在板边 + 跟着 rub 左右平移"，从来没碰到鱿鱼（x -0.152~-0.108，鱼半径 0.046，中间隔着 6cm）。用户问"有刷这个动作么"→ 选 A「把刷子做成真的刷上去」。
+
+- **按下/抬起**：`World.prepBrushDown(on)` 写 `prepState.brushDown`；每帧用 `brushIn` 做 smoothstep 缓动（`dt * 12`），刷子从板边 `restX -0.138` 滑到鱼身上 `x = brushX * 0.055`、`z = 0.012 + brushZ * 0.052`、`y: restY → 0.094`。松手弹回板边（`prepBrushDown(0)` 同时把 brushX/Z 归零）。
+- **跟手**：`ui.js` 的 `pointermove` 把手指位移归一成 `dx/46`、`dy/70`（±1）交给 `World.prepBrushMove(fx, fy)`，内部做衰减平滑 `brushX = brushX*0.55 + fx*0.8`（跟手但不抖）。
+- **刷毛被压矮**：`prepBrush.userData.bristles` 存 6 根毛，按下时 `scale.y = 1 - 0.34 * easy`（压 34%，压完还能看到毛撑开）。**毛要比刷背宽**（`-0.0237 + i*0.0095`，总宽 0.054 > 刷背 0.046），否则俯视全被刷背盖住。
+- **膜屑**：`art.js` 新增 `prepFlakes`（14 片 0.009×0.0016×0.007 复用池）；`prepBrushMove` 累计 `flakeAcc`，每滑够 0.42 就蹭出 2 片（`vy 0.16~0.28` 上飘、`vy -= 0.55*dt` 下坠、0.6s 缩没）。
+- **pressY 踩坑**：先写 0.082 刷毛整根被鱼身吞掉（截图里只剩一块深色木背贴在鱼上）；0.094 才对。
+- **验证**：`node tools/_rub.mjs a3` → 点一下 `prog 0`、三趟 `prog 1`；截图 `.run/scene/a3-press1.png`（刷子压在鱼背、两侧露毛、上方有膜屑）、`a3-done.png`。`node tools/regress.mjs` 0 错误、FPS 144。
+- **发新包**：build 3896.5KB → zip 2027.8KB → **package_id 696772**（只上传、未绑版本、未提审），自测码 `.run/qr696772.png`。
+## 回退：抹膜恢复成点一下（2026-12-04）
+
+**用户意见**：要不去掉吧，其他的是不是都没有这么精细化的操作呢 —— 只有鱿鱼要按住搓，其余全是点一下，手势不统一。
+
+- 删掉：game.js 的 RUB_PER / prepRub() / prepState().rub 导出；ui.js 的 pointermove 搓动追踪、pointerup/cancel、按住来回搓：抹膜（N%） 文案（回到 点板子：抹膜）；world.js 的 prepBrushDown/prepBrushMove/prepSetRub 与刷子/膜屑每帧动画；rt.js 的 prepBrush、prepFlakes、prepMat2.squidHalf（squidClean 保留，pplyPrepLook 在 prog>=1 仍把整条鱼换成白净皮）。
+- 现在**全作品备菜手势统一**：切类点一下翻倍（1→2→4→8）、蛋/过水两下、抹膜/开壳一下，全部是"点砧板"。
+- 验证：
+ode tools/_rub.mjs b1 → 单次点击即 prog 1 / 下锅 ✓；截图上砧板已无刷子，鱿鱼一下变白。
+ode tools/regress.mjs 0 错误、FPS 144。
+- **发新包**：build 3887.3KB → zip 2024.7KB → **package_id 696833**（只上传、未绑版本、未提审），自测码 .run/qr696833.png。
+## 备菜手感三项（2026-12-04）
+
+用户：其他的食物操作如何 → 自检后指出三处偏弱，随后 开始优化这几个点吧。
+
+1. **动作音效各就各位**（udio.js 新增 4 个，原来除切之外全是通用 click）
+   - crack 磕蛋（3.4k→1.6k bandpass + 980→520 三角 + 木头闷响）、whisk 打散（黏湿刮碗声）
+   - soak 泡开（水涌上来的闷响 + 高频溅水）、drain 沥水（4 滴错开的水滴声）
+   - wipe 抹膜/开壳（一抹的"唰"）
+   - game.js 的 prepCut 按 ct + P.prog 分派：cut→chop，egg→prog≤1?crack:whisk，rinse→prog≤1?soak:drain，peel→wipe。
+2. **过水会动了**（rt.js rinseSet 加 ubbles 组：7 颗 r=0.0046 半透明球；world.js 帧循环里水面 scale 呼吸 ±2.2%、水位上下 1.2mm、气泡按 ph 上浮并缩放、泡开的料随水面轻摆）。
+3. **扇贝开壳会弹**（world.js：prepState.shell 0→1 用 0.42s easeOutCubic，位移从 (0,0.062,0) 到 (0.140,0.018,-0.070)，rotation.z 0→2.72 带 sin(πt)*0.26 过冲，肉 scale 0.82→1）。
+   - 顺带修了两个真 bug：prepHeadGroup() 取代原来"非 cut/egg 一律当鱿鱼"的三元链 —— 以前**扇贝和面碗点下去没弹跳反馈、下锅也不飞**（动的是隐藏的 prepSquid）；hop 分支补了 rinse（料往水里沉）和 scallop（整壳跳一下）。
+   - 点一下不再有"点完就静止"的空白：截图上能看到水面、气泡、开壳中间帧。
+
+验证：
+ode tools/_prepfeel.mjs → 5 个音效 __call 全 ok；heard 序列 crack,whisk / chop,chop / soak,drain / wipe 与动作一一对应；过水水面 1.012↔0.971、7 颗气泡；扇贝 t0 [0,0.062,0,0] → t110 [0.095,0.081,-0.047,2.06] → t710 [0.14,0.018,-0.07,2.72] 且肉 scale 1。
+ode tools/regress.mjs 0 错误、FPS 145。
+
+**发新包**：build 3893.9KB → zip 2026.4KB → **package_id 697146**（只上传、未绑版本、未提审），自测码 .run/qr697146.png。
+## 资源清理（2026-12-04）
+
+**用户反馈先纠错**：上一轮我说"广告/榜单没配、商店图标名字旧"是错的。真实情况：广告位 1054323、榜单 hlirgnz1fxsnhj100n 在 	ools/sdk.defaults.json 里，构建期注入 window.__YANSHI_CFG__；后台 asic-info 的 title 就是「摆摊模拟器：一口铁锅赚百万」，图标 512 jpeg 已生效。教训：**判断 SDK 有没有配，看构建产物，不要看 src/sdkcfg.js 的占位符。**
+
+- 新增 docs/RESOURCE-STATUS.md（当前唯一可信资源清单：已有的 7 张立绘 / 5 张贴图 / 10 套备菜低模 / 23 段语音 / 商店素材 / SDK ID，以及真正缺的 4 项）。
+- docs/asset-todo.md、docs/gaps.md、docs/OPS-STORE-LISTING.md 顶部加"已过时"横幅，指向新文件。
+- **巡检员立绘接线**（等画稿就能上）：rt.js 的 chaser() 先试 igure('inspector_chase', 1.74, { noFade: true })，有图返回立牌（userData.isBillboard），没图退回原 3D 低模；igure() 新增 
+oFade 选项（巡检员追到镜头前不能被 figureFade 淡掉）；world.js 的每帧动画对立牌改成上下颠 + 轻微歪身（position.y = |sin| * 0.085、otation.z = sin * 0.05），3D 版照旧 nimateLegs；	ools/bake-figures.js 的 IDS 加 inspector_chase 且缺图自动跳过。
+- 验证：临时塞一张假图 → Art.chaser() 返回 {isBillboard:true, fig:'inspector_chase', hasMap:true}；删掉后 → {isBillboard:false, childCount:22}（退回 3D），两条路都通。
+ode tools/regress.mjs 0 错误、FPS 144。
+- 新工具 	ools/_chasercheck.mjs：一条命令查"巡检员现在走的是立牌还是低模"。
+## 巡检员立绘 + 追逃后视镜（2026-12-04）
+- **生成**：走 Maker 插件的 `generate_image`（gpt 图像模型，1K、quality medium、无参考图最稳；带 reference_images 会超时）。产物落到 Lua 工程的 `assets/image/`，拷回 `tieguo/assets/characters/_raw/inspector_chase.png`，`node tools/bake-figures.js` 出 902x1556 → 41.1KB（透明 65.4%），`figures.js` 自动带上 `inspector_chase`。
+- **实机尺寸**：billboard 1.22 × 1.74 × 0.7 米，`minY=0`（双脚踩地）。
+- **后视镜**：`world.js` 新增 `mirrorCam`（fov 46）+ `drawMirror()`；只在 `active==='chase'` 时，用 `setScissor/setViewport` 把同一场景再画一次到右上角 `#mirror`（170×106，CSS 在 index.html，元素由 JS 兜底创建）。
+  - 关键教训：**镜头不能真的"往后看街道"**——追逃起点就在街尾，往后是空的黑；改成对着巡检员本人的跟拍机位（`chaserObj.position` + 马路边 `x≈1.9`、`z+2.3`），他要的就是"离我多近"。
+  - 相机 x 必须夹在马路侧（`clamp 0.7~1.9`），否则会钻进街面建筑里，画面变成一堵墙。
+  - **不能隔帧画**：主渲染每帧 `autoClear` 会把小窗那块擦掉，隔帧就会闪出主画面的街景。每帧画后 FPS 145、console 0 错误，代价可接受。
+- 调试：`World.mirrorDbg()` 返回开关/机位/矩形/巡检员坐标；`node tools/_mirrorshot.mjs [--big]` 跑到追逃阶段直接出图。
+
+## 手感自检轮（2026-12-04，用户「再跑一遍流程，体验下手感」）
+
+**修的两处**
+- `#btnPrepOk`（下锅）从 34px 高涨到 **44px / 88px 宽**，字号 `--t-md`；气泡右上角的 `×`（`#pb-x`）19→26px。之前 34px 在真机上是“偏小到需要瞄一眼”的程度。
+- **首页横屏矮屏被切**：`844×390` 下「设置 / 出门前采购」贴到屏幕下沿、下半截被裁。新增末尾 `@media (max-height:440px)`（必须写在整个 `<style>` 最后，前面的 `.home-actions` 会覆盖它）：面板内距 14→9、gap 8→5、`ad-cta` 收成一行、`#btnGo` 42→36，**四个次级按钮 2×2 并成一行 4 列**、`small` 隐藏；`.home-box` 另加 `max-height:calc(100vh-20px)` + 纵向滚动兜底。`tools/_fitcheck.mjs` 在 844×390 / 390×844 / 667×375 三种视口下「越界按钮 无」。
+
+**砧板命中区**
+- `world.js` `prepHit()` 的容差 26/1.6/0.6 → **20/1.9/0.5**，实测宽容范围：锚点左 52px、右 170px、上 136px、下 48px；板左右各外扩 140px 已不吃点击（`tools/_hitbox.mjs`）。
+
+**手感实测（真人节奏 300ms 一下）**，`tools/_cookpace.mjs`：
+- 炒饭 中火 19 下 / 5.8s，猛火 12 下 / 3.6s；豆角 25 下 / 7.6s；牛柳 20 下 / 6.1s。结论：**节奏保持不动**（5–8 秒一道菜，短于顾客耐心，也不会一锅到底）。
+- 合成 40ms 连点 ×8 → 8 段全吃到，无掉点（45ms 节流阀对人手无影响）。
+
+**回归**
+- `node tools/tut-walk.mjs`：11 步全 OK，教程结束 `active:false`，「不辣」单全程不指辣椒。
+- `node tools/regress.mjs`：FPS 145、0 console 错误、结算/收摊/追逃全通。
+- 后视镜 `tools/_mirrorshot.mjs`：chase 时右上 170×106 正常出画、含「后视镜」标。
+
+**留着的三条（未改，等拍板）**
+1. 教程提示条在炒制时横在锅上方（不挡锅，但占 ~60% 屏宽，可以再收窄）。
+2. 结算页已经会写「🔪 今晚刀工」，但只有在真的交过单才出现；空跑一晚会没有这行。
+3. 去掉爆单双客后，`patrolPerWait` / 耐心条在单客模式下几乎不再触发，属于“没人用的代码”，下次清理一起删。
+
+## 2026-12-05 教程改成「严格分部引导」
+
+真机反馈：点完辣椒高亮还在辣椒上；点别处也生效，界面看着像没变化。
+
+三处根因（都在 `tieguo/src/ui.js` + `tieguo/src/game.js`）：
+
+1. `game.js` 教程首位客人 `want` 从「多辣(2)」改成「微辣(1)」(约 1493 行) —— 教程第 5 步说「点一次」，
+   但多辣要两次，玩家点完一次不推进，高亮就一直留在辣罐上。
+2. `ui.js` `tutTick()`：锁定条件 `tutLock(!tutClickOK && visible)` 里的 `visible`
+   是漏洞来源 —— 目标还没渲染、或高亮有 60ms 重算延迟时锁被解掉，整屏可点，随手点了别的菜教程就对不上了。
+   改成 `tutLock(!tutClickOK)`：锁只看「本步该不该锁」+「玩家点过没」。
+3. `ui.js` `tutRender()`：「目标还没出现」分支原来是 `tutLock(false)`（等客人/结算页正在画时全放开），
+   改成 `tutLock(!!st.lock)`，保持本步的锁；唯一出口是右下角「跳过」（`.tut-tip` 在 CSS 白名单里）。
+
+顺带：点击高亮处用 `setTimeout(0)` 当场重算一遍步骤，不必等下一个 60ms 节拍（否则看起来"我点了它还在指"）。
+
+验证：`tools/tut-strict.mjs`（playwright 真机尺寸 844×390）
+- 负向：点非高亮菜卡 → `dish` 仍为 null、步数不动 ✅
+- 正向：11 步 0→11 全通，每步 300ms 内推进 ✅
+- `tools/regress.mjs`：console 错误 0，FPS 127
+
+包：**711298**（已上传，ready，未绑版本、未提审；主包位仍 627668）
+自测码：`taptap-test-qr-711298.png`
+
+## 2026-12-05 菜架漏菜 + 三处声音（Maker 生成真素材）
+
+用户反馈（截图：第 2 天、客人要臭豆腐、架上没有）：
+1. 客人点臭豆腐但菜架没臭豆腐
+2. 顾客说话声音太单调，应按角色分几种
+3. 收钱没有「到账多少钱」的声音
+4. 背景音乐不好听
+
+### 1. 菜架漏菜（真 bug，不是美术问题）
+`tieguo/src/ui.js` 的菜架以前只在**启动时渲染一次**，第 2 天解锁的臭豆腐/炒面永远不出现，
+但 `dishPool()` 按当天解锁表出单 → 玩家看着单子做不出来，只能干等。
+已抽成 `paintShelf()`（ui.js ~2619），每晚支摊时重画，只摆 `G.dishPool()` 里的菜 + 一张「下道菜第 N 天」的锁卡。
+
+### 2. 声音：改用 Maker 生成的真素材（不再是合成音）
+- `text_to_sound_effect` 生成 5 条：`cash_in`（收银机+硬币落铁盒）、`cash_big`（大额：钱箱+连串硬币）、
+  `coin_drop`、`tip_coin`、`checkout_ding`；`text_to_music` 生成 BGM「夜市一口锅」（lo-fi + 木吉他 + 竹笛，121.6s）。
+- **单文件包不能引用外部 mp3**，所以素材必须内嵌：新增 `tools/mk-audio.js`
+  （Chrome 解码 → OfflineAudioContext 混单声道+重采样 → lamejs 编 32kHz mono 56/48kbps）
+  → 生成 `tieguo/src/audio-data.js`（757KB，BGM 78s/534KB + 5 条音效共 33KB）。
+- `audio.js`：新增 `playSmp(name)`（懒解码、解码失败静默跳过）、`bgm` 循环播放（按阶段调音量 0.18/0.26/0.32）、
+  `cashier()` 走真素材（≥200 走 cash_big，否则 cash_in），`coin()` 走 coin_drop；
+  **素材没解好就退回原来的合成声**，任何情况下都有反馈。调试口 `SFX.__smp()`。
+- `build.js` / `package.js` 的 FILES 都加了 `src/audio-data.js`（两个列表必须同步，踩过）。
+- 新增 `tools/audio-check.mjs`：playwright 里解锁音频后验证 6 条素材真能 decode（结果为 `ready: [bgm,cash_in,coin_drop,cash_big]`、`bgm: true`、console 0 错误）。
+
+### 3. 角色音色（voice.js）
+同一批 TTS 片段，靠 **playbackRate（音高+语速）+ 低通 + 增益** 分出几种人：
+`0` 年轻人 1.09× / `1` 中年 0.96× / `2` 大叔 0.85×+低通 2.7k / `boss` / `kid`。
+`game.js` 的 `sayOrder(dish, want, who)` 传队列里的 `who`；结算的 thanks/praise/wrong、催单的 hurry 也先 `Voice.profile(who)`。
+
+### 包
+build 4720.0KB → zip 2630.2KB → **package_id 712973**（ready，未绑版本、未提审，主包位仍 627668）
+自测码：`taptap-test-qr-712973.png`
+回归：`node tools/regress.mjs` → console 0 错误、FPS 128；`node tools/audio-check.mjs` → 全绿。
+
+### 修：`paintShelf is not defined`（712973 的致命报错）
+
+真机红屏：`ReferenceError: paintShelf is not defined at Object.showPhase`。
+
+原因：`paintShelf` 原来用 `function` 声明写在 `mount()`（ui.js ~2619）里，而 `showPhase()`（~1543）在
+另一个闭包里，跨作用域直接调用 → 运行时炸。**上一版本地自测没发现，因为 regress 走的是正常流程，
+只有「每晚支摊重画菜架」这条路径才会触发。**
+
+修法：`var paintShelf = null;` 提到 IIFE 顶部，定义改成赋值 `paintShelf = function () {...}`，
+调用处 `if (paintShelf) paintShelf();`。
+
+新增 `tools/shelf-check.mjs` 专门盯这个：
+`day1: rice,coldnoodle,noodle,squid,lock` → `day2: ...,chowmein,stinky,...`，errors 0。
+
+包：**713905**（ready，未绑版本、未提审，主包位仍 627668）
+自测码：`taptap-test-qr-713905.png`
+
+## 2026-12-05 兑换码（10 个 × ¥50,000）
+
+入口：主界面 →「设置」→「兑换码」，输入后点「兑换」（或回车）。大小写、空格、连字符都不影响。
+
+- 生成：`node tools/gen-codes.js 10 50000` —— 明文写 `.run/codes.txt`，**只有 SHA-256 哈希进包**
+  （`tieguo/src/codes.js`），扒代码也反推不出码。
+- 判定：`tieguo/src/ui.js` 的 `doRedeem()`（`crypto.subtle` 算 sha256；没有就退到 fnv1a 兜底表）；
+  落账 + 防重用走 `tieguo/src/game.js` 的 `redeem(hash)`。
+- 一码一次：已用哈希存进存档 `S.codes`，跟云存档一起走，重装/换机也拉得回来；
+  **清空存档会一起清掉**（钱也归零，风险自担）。
+- 自测：`node tools/code-check.mjs` → 到账 50000、刷新后重复码被拒、瞎打的码被拒、console 0 错误。
+
+本期码：
+
+```
+YS-VELR-GMY5
+YS-HLBG-MZPY
+YS-QWGU-BJ6R
+YS-3CX6-5ZDF
+YS-5VZ6-WT6A
+YS-FTHM-XFQF
+YS-SQCW-CHYP
+YS-CB6V-RVDN
+YS-MTAU-LNLY
+YS-JEUJ-VRR7
+```
+
+包：**715989**（ready，未绑版本、未提审，主包位仍 627668） 自测码：`taptap-test-qr-715989.png`
+
+## 2026-12-05 视野遮挡 / 背景音乐 / 到账播报
+
+### 1. 炒菜前订单气泡压锅（用户截图）
+- 症状：客人站在锅后头，气泡跟着他头顶走，`--oby` 上限定在 46% → 气泡下半截压在锅口上，第一人称看不见锅。
+- 改：`tieguo/src/ui.js` 里 `capY = tutOn ? 32 : 27`（%），下限定 20%；锅口大约从 53% 才开始，留出缝隙。
+- 顺手：队首的菜名小标签（`.cb`，`refreshCustBubs`）不再显示——大气泡已经写了菜名，重复且会压住
+  「先点菜品选料」提示条；排队的人小标签 y 上限从 60% 收到 42%。
+
+### 2. 没有背景音乐（根因：musBus 增益是 0）
+- `audio.js` 初始化时 `musBus.gain.value = 0.0`，只有程序化音乐启动时才抬起来；
+  而 `startMusic()` 原来的第一句是「有真 bgm 素材就放素材并 return」——78s 的 `AUDIO_DATA.bgm` 存在，
+  于是永远走 `startBgm()` → 接进 musBus(0) → **全程静音**。`SFX.debug()` 实测 `musGain:0, music:false, bufs:0`。
+- 这段素材实测没有稳定节拍（起音自相关 0.07、crest 1.66），是夜市**氛围底噪**，不是曲子，顶不了旋律。
+- 现方案：**程序化欢快循环当主音乐**（home/serve/ride 三套，`renderMusic()` 离线渲染），
+  `AUDIO_DATA.bgm` 降级成环境垫子（`bgmLevel()` 0.10~0.13），`startBgm()` 里若 musBus 还压着就先抬到 0.5。
+- 验证：`SFX.debug()` → `music:true, bufs:3, musGain:0.53, rms:{home:0.069, serve:0.049, ride:0.048}`（非静音）。
+
+### 3. 收钱没有「到账多少钱」的播报
+- 原因：原来靠 `speechSynthesis` TTS，TapTap WebView 里没有 → `speak()` 直接 return。
+- 现方案：离线 TTS 合成**音节**再拼接。`tools/gen-voice.js` 新增 MONEY 段（Huihui，8kHz 单声道，
+  头尾静音裁剪 + 每段 RMS 归一化到 0.10）→ `tieguo/src/money-voice.js`（91KB，16 段）。
+- 读法在 `tieguo/src/voice.js` 的 `numKeys()/money()`：382 → 三百八十二、1280 → 一千二百八十、
+  105 → 一百零五、1010 → 一千零一十、50000 → 五万；一十三 → 十三。
+- 调用点：`ui.js collectCash()` → `Voice.money(total)`；`audio.js cashier()` 只留「钱落铁盒 + 叮咚」。
+- 自测：`Voice._num(n)` 可打印拆词结果；页面里 `Voice.money(382)` 返回 2161ms（≈ 五个音节的时长）。
+
+### 构建与包
+- `tieguo/index.html` 和 `tools/build.js`、`tools/package.js` 的 FILES 都加了 `src/money-voice.js`（在 voice-data.js 之前）。
+- 回归：`regress.mjs` 0 错误 / FPS 127；`code-check.mjs` PASS。
+- 包：**716390**（ready，未绑版本、未提审，主包位仍 627668） 自测码：`taptap-test-qr-716390.png`
+
+---
+
+## 233 乐园 · 首发提交（2026-12-06）
+
+**已建游戏**：`gameCode nqAkyIPK4C3SHWgKq5so`（平台 id 132649，`2736708`，appKey `10000081396`），名称「夜市暴富模拟器：一口铁锅赚百万」，1.0.0，`releaseState=0`（未提审、未上线），营收 `revenueTypes=[2]`（纯 IAA，无内购）。
+
+**专用产物（不动 tieguo/）**
+- `233/dist/index.html` ← `node tools/build-233.js`
+  - `src/ads.js` → `233/ads-233.js`（MetaH5Ad 激励视频；拦截广告走本地兜底）
+  - 追加 `233/sensitive-233.js`（兑换码输入敏感词检测，兑换码 `YANSHI888`）
+  - head 注入两个官方 SDK：`metah5ad_v1.min.js`、`sensitive-word/sdk.js`
+  - 不注入 TapTap 的广告位/排行榜 ID
+- 老 WebView 兼容层 `tools/css80.js`：`inset` 展开成长写；flex `gap` 生成 `html.noflexgap <sel> > * + *` 的 margin 兜底（111 条），运行时能力探测决定是否加 class
+- 兼容面复核：`:has()` 只用作重复保险（另有 `body[data-phase]` 规则兜底）；`aspect-ratio` 只出现在媒体查询；`backdrop-filter`(76+)、`clamp/min/max`(79+)、`??`/`?.`(80+)、`.flat()`(69+)、class fields(74+) 均满足 Chrome 80
+- 包装：`node tools/build-233.js` → `.233-agent/233 bundle-pack 233/dist ...` → `bundle-check`（5.05MB）
+
+**素材**（`233/assets/`，JPEG，全部 16:9 1920×1080 或 512 图标）
+- `icon.jpg`（512，Q 版摊主大笑）、`01-home/02-order/03-prep/04-alert.jpg` 四张实机截图、`cover2.jpg`（宣传图，实机画面 + 大标题）
+- 上传后平台回包：`material.icon / snapshots(4) / cover2 / description / brief` 均已落库
+
+**还剩（必须在控制台点，CLI 不提供）**
+1. `https://portal.ark.online/#/publish/works` → 上线自检里 **隐私政策/用户协议链接**（全项目目前 0 处，需一个可公网访问的地址）
+2. **系统合规检测**（平台自动扫描，需在控制台点一次）
+3. 软著/授权材料：自研选「无」即可
+4. 提审（`publish` 只提交内容，不自动提审）

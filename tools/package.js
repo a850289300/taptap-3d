@@ -16,8 +16,8 @@ const dist = path.join(run, 'dist');
 fs.mkdirSync(dist, { recursive: true });
 fs.mkdirSync(run, { recursive: true });
 
-const FILES = ['src/three.min.js', 'src/sdkcfg.js', 'src/env.js', 'src/audio.js', 'src/voice-data.js', 'src/voice.js', 'src/ads.js', 'src/leaderboard.js', 'src/cloud.js',
-  'src/icons.js', 'src/art.js', 'src/world.js', 'src/game.js', 'src/ui.js', 'src/mini.js'];
+const FILES = ['src/three.min.js', 'src/sdkcfg.js', 'src/env.js', 'src/audio-data.js', 'src/codes.js', 'src/audio.js', 'src/money-voice.js', 'src/voice-data.js', 'src/voice-role.js', 'src/boss-voice.js', 'src/voice.js', 'src/ads.js', 'src/leaderboard.js', 'src/cloud.js',
+  'src/icons.js', 'src/figures.js', 'src/textures.js', 'src/art.js', 'src/world.js', 'src/game.js', 'src/ui.js', 'src/mini.js'];
 
 let html = fs.readFileSync(path.join(proj, 'index.html'), 'utf8');
 const alreadyInlined = !/<script[^>]*src=/.test(html);

@@ -1,3 +1,5 @@
+> **[已过时] 本文是 2026-11-27 的快照，菜名/文件名/系统名多处已作废。当前资源口径看 [RESOURCE-STATUS.md](RESOURCE-STATUS.md)。**
+
 # 商店素材与文案 ·《摆摊模拟器：一口铁锅赚百万》
 
 > 生成方式：全部用**实机画面**（playwright 驱动 Edge + D3D11，144fps），脚本 `.run/store-compose2.mjs`，可随时重跑。

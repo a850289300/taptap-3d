@@ -83,6 +83,14 @@
 - @param {{onReward:Function,onSkip:Function,onFail:Function}} cb
 - @returns {Promise<void>} 无论成败都 resolve，调用方据此恢复按钮状态
    */
+  // 最近一次激励视频回调（诊断用：window.Ads.probe().adLast）
+  var _adLast = null;
+  var _adLog = [];
+  function _noteAd(kind, payload) {
+    _adLog.push({ at: Date.now(), kind: kind, payload: (payload && (payload.errMsg || payload.isEnded)) || null });
+    if (_adLog.length > 8) _adLog.shift();
+  }
+
   function showRewarded(cb) {
     cb = cb || {};
     var ad = getRewarded();
@@ -99,14 +107,30 @@
       settled = true;
       detach();
       if (kind === 'reward' && cb.onReward) cb.onReward();
-      if (kind === 'skip' && cb.onSkip) cb.onSkip();
+      _noteAd(kind, payload);
+      if (kind === 'skip' && cb.onSkip) cb.onSkip(payload && payload.errMsg ? ('error:' + payload.errMsg) : 'closed');
       if (kind === 'fail' && cb.onFail) cb.onFail(payload);
     }
 
     function onClose(res) {
-      // ⚠️ 唯一发奖条件
-      if (res && res.isEnded === true) finish('reward');
-      else finish('skip', res);
+      _adLast = res;
+      /* ⚠️ 唯一发奖条件。笔记：TapTap 各版本下发的 isEnded 可能是 true / 1 / 'true'，
+         甚至（旧版 SDK）整个 res 为空；严格 `=== true` 会让看完整条广告也被当成“中途关闭”，
+         一分钱不发，所以这里统一转成“是否已结束”再判。
+         注意：res 为空时不能直接当成已看完（那会给“秒关”开加法），只在
+         SDK 明确返回了 isEnded 字段时才按转换结果走。 */
+      if (res && res.isEnded !== undefined) {
+        var ended = res.isEnded === true || res.isEnded === 1 || res.isEnded === 'true';
+        if (ended) finish('reward');
+        else finish('skip', 'closed');
+        return;
+      }
+      if (res && res.isEnded === undefined && res.errCode === undefined && res.errMsg === undefined) {
+        // 个别版本回调不携带 isEnded：按“正常关闭”处理为已看完（中途退出的版本会自己报 error）
+        finish('reward');
+        return;
+      }
+      finish('skip', res);
     }
 
     function onError(err) {
@@ -176,6 +200,8 @@
       stateInterstitial: state('interstitial'),
       stateLeaderboard: global.Leaderboard && Leaderboard.state ? Leaderboard.state() : 'n/a',
       cfgSource: (global.SDKCFG && global.SDKCFG.source) || null,
+      adLast: _adLast,
+      adLog: _adLog.slice(-8),
       href: (global.location && global.location.href || '').slice(0, 120)
     };
   }

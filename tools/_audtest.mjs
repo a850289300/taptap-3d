@@ -1,0 +1,23 @@
+import { chromium } from 'file:///C:/Users/baochuan/AppData/Roaming/npm/node_modules/openclaw/node_modules/playwright-core/index.mjs';
+const browser = await chromium.launch({ headless: true, channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+const errs = [];
+page.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message));
+page.on('console', (m) => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
+await page.goto('http://127.0.0.1:8788/', { waitUntil: 'load' });
+await page.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
+await page.reload({ waitUntil: 'load' });
+await page.waitForTimeout(1200);
+await page.mouse.click(420, 200);
+await page.evaluate(() => { const g = window.Game; g.S.tutDone = 1; g.S.day = 10; });
+await page.waitForTimeout(4000);
+await page.evaluate(() => { try { window.SFX.unlock(); } catch (e) {} });
+await page.waitForTimeout(3500);
+console.log('smp:', JSON.stringify(await page.evaluate(() => window.SFX.__smp())));
+console.log('dbg:', JSON.stringify(await page.evaluate(() => { const d = window.SFX.debug(); return { ok: d.ok, state: d.state, music: d.music, layers: d.layers, layerLv: d.layerLv, rms: d.rms }; })));
+// 进炒菜场景，看锅气层是否起来
+await page.evaluate(() => { try { window.Game.enterCookSandbox(); } catch (e) {} });
+await page.waitForTimeout(6000);
+console.log('cook:', JSON.stringify(await page.evaluate(() => { const d = window.SFX.debug(); return { layers: d.layers, layerLv: d.layerLv }; })));
+console.log('errs:', errs.length, errs.slice(0, 3));
+await browser.close();

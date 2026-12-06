@@ -59,32 +59,32 @@
      unlock：第几天起可点；spicy：顾客可要求的辣度上限（0 不吃辣 / 1 微辣 / 2 多辣）
      pref：这类菜常配的料；desc：图鉴文案 */
   var DISHES = [
-    { id: 'rice', name: '铁锅炒饭', short: '炒饭', emoji: '🍚', base: 150, color: '#f0b429', win: 1.30, heat: 1.14, unlock: 0, spicy: 1, pref: 'egg',
+    { id: 'rice', name: '铁锅炒饭', short: '炒饭', emoji: '🍚', base: 150, spec: 1, color: '#f0b429', win: 1.30, heat: 1.14, unlock: 0, spicy: 1, pref: 'egg',
       tip: '绿区最宽 · 新手首选', desc: '隔夜米下锅，火大一点才粒粒分明。' },
-    { id: 'coldnoodle', name: '烤冷面', emoji: '🥞', base: 185, color: '#e8b862', win: 1.18, heat: 1.06, unlock: 1, spicy: 1, pref: 'egg',
+    { id: 'coldnoodle', name: '烤冷面', emoji: '🥞', base: 185, spec: 2, color: '#e8b862', win: 1.18, heat: 1.06, unlock: 1, spicy: 1, pref: 'egg',
       tip: '好压 · 出餐快', desc: '一张面皮打俩蛋，火要稳。' },
-    { id: 'noodle', name: '爆炒河粉', short: '河粉', emoji: '🍜', base: 260, color: '#e07a3f', win: 1.00, heat: 1.00, unlock: 0, spicy: 1, pref: 'scallion',
+    { id: 'noodle', name: '爆炒河粉', short: '河粉', emoji: '🍜', base: 260, spec: 4, color: '#e07a3f', win: 1.00, heat: 1.00, unlock: 0, spicy: 1, pref: 'scallion',
       tip: '中庸 · 单价翻倍', desc: '河粉易断，翻锅的手要稳。' },
-    { id: 'chowmein', name: '豉油炒面', emoji: '🍝', base: 300, color: '#d9a24e', win: 1.06, heat: 1.08, unlock: 2, spicy: 1, pref: 'scallion',
+    { id: 'chowmein', name: '豉油炒面', emoji: '🍝', base: 300, spec: 1, color: '#d9a24e', win: 1.06, heat: 1.08, unlock: 2, spicy: 1, pref: 'scallion',
       tip: '火要旺 · 熟得快', desc: '面要炒到边儿微焦才香。' },
-    { id: 'stinky', name: '臭豆腐', emoji: '🟫', base: 330, color: '#8c6b3f', win: 0.92, heat: 0.94, unlock: 2, spicy: 2, pref: 'chili',
+    { id: 'stinky', name: '臭豆腐', emoji: '🟫', base: 330, spec: 4, color: '#8c6b3f', win: 0.92, heat: 0.94, unlock: 2, spicy: 2, pref: 'chili',
       verb: 'fry',
       tip: '闻着冲 · 卖得贵', desc: '炸到外壳酥，浇一勺辣酱。' },
-    { id: 'bean', name: '干煮豆角', emoji: '🫛', base: 360, color: '#5f8c3a', win: 0.96, heat: 0.90, unlock: 3, spicy: 1, pref: 'chili',
+    { id: 'bean', name: '干煮豆角', emoji: '🫛', base: 360, spec: 4, color: '#5f8c3a', win: 0.96, heat: 0.90, unlock: 3, spicy: 1, pref: 'chili',
       tip: '怕夹生 · 要熟透', desc: '豆角不熟有毒，宁可多炒两下。' },
-    { id: 'hotsour', name: '酸辣粉', emoji: '🍲', base: 390, color: '#c94f3a', win: 0.90, heat: 1.00, unlock: 3, spicy: 2, pref: 'chili',
+    { id: 'hotsour', name: '酸辣粉', emoji: '🍲', base: 390, spec: 4, color: '#c94f3a', win: 0.90, heat: 1.00, unlock: 3, spicy: 2, pref: 'chili',
       tip: '酸辣要够 · 不加料挨骂', desc: '粉一过火就烂，汤头自己配。' },
-    { id: 'squid', name: '铁板鱿鱼', short: '鱿鱼', emoji: '🦑', base: 400, color: '#d94f5c', win: 0.74, heat: 0.88, unlock: 0, spicy: 2, pref: 'chili',
+    { id: 'squid', name: '铁板鱿鱼', short: '鱿鱼', emoji: '🦑', base: 400, spec: 1, color: '#d94f5c', win: 0.74, heat: 0.88, unlock: 0, spicy: 2, pref: 'chili',
       verb: 'flip',
       tip: '绿区最窄 · 一单顶两单', desc: '铁板比锅难伺候，压准了才够脆。' },
-    { id: 'tofu', name: '麻婆豆腐', emoji: '🌶️', base: 450, color: '#c0392b', win: 0.88, heat: 0.92, unlock: 4, spicy: 2, pref: 'chili',
+    { id: 'tofu', name: '麻婆豆腐', emoji: '🌶️', base: 450, spec: 8, color: '#c0392b', win: 0.88, heat: 0.92, unlock: 4, spicy: 2, pref: 'chili',
       tip: '客户多为吃辣行家', desc: '一麻二辣三烫，码子不能省。' },
-    { id: 'chicken', name: '辣子鸡', emoji: '🍗', base: 540, color: '#a8201a', win: 0.82, heat: 0.86, unlock: 5, spicy: 2, pref: 'chili',
+    { id: 'chicken', name: '辣子鸡', emoji: '🍗', base: 540, spec: 8, color: '#a8201a', win: 0.82, heat: 0.86, unlock: 5, spicy: 2, pref: 'chili',
       tip: '辣椒要足 · 越辣越值', desc: '在辣椒堆里找鸡丁，急火才酥。' },
-    { id: 'scallop', name: '蒜蓉扇贝', emoji: '🦪', base: 660, color: '#e6ddc8', win: 0.78, heat: 0.80, unlock: 6, spicy: 0, pref: 'scallion',
+    { id: 'scallop', name: '蒜蓉扇贝', emoji: '🦪', base: 660, spec: 1, color: '#e6ddc8', win: 0.78, heat: 0.80, unlock: 6, spicy: 0, pref: 'scallion',
       verb: 'fry',
       tip: '不能糊 · 一糊全废', desc: '扇贝一老就柴，火得盯紧。' },
-    { id: 'beef', name: '铁板牛柳', emoji: '🥩', base: 800, color: '#8c3d2e', win: 0.72, heat: 0.78, unlock: 8, spicy: 1, pref: 'egg',
+    { id: 'beef', name: '铁板牛柳', emoji: '🥩', base: 800, spec: 8, color: '#8c3d2e', win: 0.72, heat: 0.78, unlock: 8, spicy: 1, pref: 'egg',
       verb: 'flip',
       tip: '最贵 · 绿区最窄', desc: '牛柳只炒三成熟，多一秒都显老。' }
   ];
@@ -279,6 +279,8 @@
     best: 0, lastCarry: 0, board: [], phase: 'boot', firstRun: true, goal: 0, won: 0,
     ach: {}, dex: {}, dgoalDone: 0, boostNext: 0, regulars: [],
     streak: 0, todayKey: '', adTrafficDay: 0,
+    bestNet: 0, playSec: 0, pendingNight: null,
+    bub: 1,       // 画面提示气泡：0 = 干净模式（备菜只剩食材和刀，不显示文字/点/说明）
     seenTip: {}   // 一次性小提示：键=提示 id，值=1。跟存档走，见过就不再弹
   };
 
@@ -324,7 +326,7 @@
   /* 每日目标：开局抽一个，做到就有现金奖励（给「今晚干多久」一个理由） */
   // 每日目标：need 是「第 8 天以后」的量，早期按天数缩小（见 scaleGoal）。
   // 原来一律用满级量（出餐 22 单 / 神级 8 次），新手前两天每天必然失败 ——
-  // 而现在第 1 晚被教程带着去逃巡检，只能出 8 单左右。
+  // 而现在第 1 晚是教程夜，收完第一单就吹哨收摊，玩的量很小。
   var DG = [
     { id: 'serve', need: 22, pay: 1200, pick: function (D) { return D.served; },
       txtf: function (n) { return '出餐 ' + n + ' 单'; } },
@@ -398,6 +400,7 @@
       S.money = +o.money || 0;
       S.cityDay = +o.cityDay || 0; S.cityBoughtDay = +o.cityBoughtDay || 0;
       S.fx = o.fx || defaultFx();
+      S.bub = o.bub === 0 ? 0 : 1;
       S.day = +o.day || 1;
       S.rep = o.rep == null || !isFinite(+o.rep) ? 60 : Math.max(0, Math.min(100, +o.rep));
       S.bike = Math.min(7, Math.max(1, +o.bike || 1));
@@ -406,6 +409,11 @@
       S.deco = Math.min(5, Math.max(1, +o.deco || 1));
       S.shop = o.shop ? 1 : 0;
       S.best = +o.best || 0;
+      S.bestNet = +o.bestNet || 0;
+      S.playSec = Math.max(0, +o.playtime || +o.playSec || 0);
+      S.adTrafficDay = +o.adTrafficDay || 0;
+      /* 未收摊就直接退出（刷新 / WebView 被回收）：先记下这一晚，boot 里补结算 */
+      S.pendingNight = (o.night && typeof o.night === 'object' && (o.night.takings > 0 || o.night.served > 0)) ? o.night : null;
       S.lastCarry = +o.lastCarry || 0;
       S.board = Array.isArray(o.board) ? o.board.slice(0, 10) : [];
       S.goal = Math.min(GOALS.length, Math.max(0, +o.goal || 0));
@@ -413,6 +421,7 @@
       S.ach = (o.ach && typeof o.ach === 'object') ? o.ach : {};
       S.dex = (o.dex && typeof o.dex === 'object') ? o.dex : {};
       S.cleanDays = +o.cleanDays || 0;
+      S.codes = (o.codes && typeof o.codes === 'object') ? o.codes : {};
       S.dgoalDone = +o.dgoalDone || 0;
       S.boostNext = 0;
       S.cityBuff = (o.cityBuff && o.cityBuff.buff) ? o.cityBuff : null;
@@ -501,6 +510,22 @@
     } catch (e) { return false; }
   }
 
+  /* 存盘时拍一张「这一晚」的快照：手机 WebView 被回收 / 误刷新时，
+     之前是整晚白干（进的钱、出的餐全没了），还能靠刷新躲掉巡查罚款。 */
+  function nightSnap() {
+    try {
+      if (!D || !D.place) return null;
+      var ph = S.phase;
+      if (ph !== 'serve' && ph !== 'setup' && ph !== 'alert' && ph !== 'chase') return null;
+      return {
+        phase: ph, day: S.day, place: D.place.name || '夜市',
+        takings: Math.round(D.takings || 0), rent: Math.round(D.rent || 0),
+        served: D.served || 0, perfect: D.perfect || 0, bestCombo: D.bestCombo || 0,
+        fineRate: D.fineRate || CFG.fineRate, noFine: !!D.noFine
+      };
+    } catch (e) { return null; }
+  }
+
   function save() {
     var obj = null;
     try {
@@ -508,8 +533,10 @@
         money: Math.round(S.money), day: S.day, rep: Math.round(S.rep),
         bike: S.bike, wok: S.wok, stall: S.stall, deco: S.deco || 1, shop: S.shop,
         best: Math.round(S.best), lastCarry: Math.round(S.lastCarry || 0), board: S.board, goal: S.goal, won: S.won,
+        bestNet: Math.round(S.bestNet || 0), adTrafficDay: S.adTrafficDay || 0, night: nightSnap(),
+        codes: S.codes || {},
         ach: S.ach, dex: S.dex, cleanDays: S.cleanDays || 0, dgoalDone: S.dgoalDone || 0, cityBuff: S.cityBuff || null,
-        cityDay: S.cityDay || 0, cityBoughtDay: S.cityBoughtDay || 0, fx: S.fx || 'full', tutDone: !!S.tutDone,
+        cityDay: S.cityDay || 0, cityBoughtDay: S.cityBoughtDay || 0, fx: S.fx || 'full', bub: S.bub === 0 ? 0 : 1, tutDone: !!S.tutDone,
         regulars: S.regulars || [], lastEvent: S.lastEvent || '',
         streak: S.streak || 0, todayKey: S.todayKey || '',
         seenTip: S.seenTip || {},
@@ -519,6 +546,20 @@
     } catch (e) { /* 隐私模式忽略 */ }
     // 云存档：60s 节流在 Cloud 内部，失败静默（本地档永远在）
     if (obj && global.Cloud && Cloud.push) { try { Cloud.push(obj); } catch (e) {} }
+  }
+
+  /* 兑换码：真伪判定在 ui.js（它算哈希），这里只负责「落账 + 防重用」。
+     hash 是归一化码的 sha256（或老 webview 的 fnv 兜底）；
+     已用记录进存档 → 跟着云存档走，换机也拉得回来。 */
+  function redeem(hash) {
+    if (!hash) return { ok: false, why: 'empty' };
+    S.codes = S.codes || {};
+    if (S.codes[hash]) return { ok: false, why: 'used' };
+    var gift = Math.max(0, +((global.CODES && global.CODES.gift) || 50000));
+    S.codes[hash] = Date.now();
+    S.money += gift;
+    save();
+    return { ok: true, gift: gift };
   }
 
   function reset() {
@@ -634,13 +675,14 @@
     D.noFine = !!em.noFine;
     D.stamina -= place.cost * (mods.stamCost || 1);   // 澡堂泡过就省力
     // 今日目标：沿用当天开始时定的那个；没巡检的地方不排「不被抓」
-    // 第 1 晚是教程夜：教程会在 8 单后把你赶去逃巡检，所以目标固定成“出餐 8 单”，
-    // 让新手在被追的那一刻正好听到“今日目标达成”，而不是每天都开一个注定失败的坑
+    // 第 1 晚是教程夜：教程在收完第一单的钱后就吹哨把你赶去学收摊（不再先磨满 8 单），
+    // 所以目标定成“出餐 1 单”，让新手在被追的那一刻正好听到“今日目标达成”，
+    // 而不是每天都开一个注定失败的坑
     var dg;
     var tutNight = !S.tutDone && (S.day || 1) <= 1;   // 和 tutSafe()/maybeTutorial() 同一个门槛
     if (tutNight) dg = scaleGoal(DG[0], 1);
     else dg = daily || rollDaily();
-    if (tutNight) dg.need = 8, dg.txt = DG[0].txtf(8);
+    if (tutNight) dg.need = 1, dg.txt = DG[0].txtf(1);
     if (place.patrol <= 0 && dg.id === 'clean') dg = rollDaily();
     D.dgoal = dg;
     // 路上的障碍 / 加速带：从 12m 开始铺，留给玩家反应距离
@@ -660,6 +702,253 @@
   /* ---------------------------------------------------------------- 炒菜 */
   function frontCustomer() { return D && D.queue[0] || null; }
 
+  /* ---------------------------------------------------------------- 备菜（选料 → 切菜）
+     原来的循环是「点一下菜卡片 = 下锅」，一道菜三秒就做完了，一天卖八单也不换手。
+     现在下锅前多两步：
+       ① 选料：从六格里挑出这单的主料（选错只浪费时间，不扣钱）
+       ② 切菜：砧板指针来回走，切三刀，踩进绿区算一刀利落
+     刀工只影响下锅的起点熟度与绿区宽度，不会让这单做不成——
+     新手不至于在还没见过锅之前就被刀工卡死。
+     教程夜（第 1 天、教程未走完）跳过这两步：那晚要教的链路是
+     「看单 → 下锅 → 撒辣 → 颠锅 → 出锅」，中间插一步会把高亮指乱。 */
+
+  /* 主料表：键 = 菜 id，值 = 这个名字在玩家脑子里的原料叫法 */
+  var MATS = {
+    rice: { name: '隔夜米', c1: '#e8dfc8', c2: '#c9bda0' },
+    coldnoodle: { name: '冷面皮', c1: '#e8c887', c2: '#c9a166', tap: ['磕蛋', '打散'] },
+    noodle: { name: '河粉', c1: '#f0e6d2', c2: '#cdbfa2', tap: ['切段'] },
+    chowmein: { name: '炒面坯', c1: '#e0bd7c', c2: '#bd955c', tap: ['过水', '沥水'] },
+    stinky: { name: '臭豆腐坯', c1: '#9c8459', c2: '#77603c', tap: ['切块'] },
+    bean: { name: '豆角', c1: '#7ba85a', c2: '#568338', tap: ['切段'] },
+    hotsour: { name: '红薯粉', c1: '#d9c6a8', c2: '#b39c7c', tap: ['过水', '沥水'] },
+    squid: { name: '鱿鱼', c1: '#e3a0a8', c2: '#bd7079', tap: ['抹膜'] },
+    tofu: { name: '嫩豆腐', c1: '#f2ead6', c2: '#d3c8ab', tap: ['切块'] },
+    chicken: { name: '鸡腿肉', c1: '#e0a068', c2: '#b97742', tap: ['切丁'] },
+    scallop: { name: '扇贝', c1: '#f2e6cf', c2: '#d0bda0', tap: ['开壳'] },
+    beef: { name: '牛柳', c1: '#b4553f', c2: '#8a3527', tap: ['切条'] }
+  };
+  var PREP_SLOTS = 6;          /* 食材盘格子数 */
+  /* 备菜 v2：切菜不考时机，刀落下去就切开——一刀两半、再一刀四段、再一刀八段，八段封顶。
+     段数不是对错题，只是「规格」：合规格评价高，差一档少拿一点，但永远能出餐。 */
+  var PREP_MAX_PIECES = 8;
+  /* 每道菜的真实做法 → 备菜动作。除了隔夜米（洗洗就下锅）全部走备菜台：
+       cut   切开（生料切段/切块/切丁/切条）：一下翻倍 1→2→4→8，规格看段数
+       egg   打蛋（烤冷面）：磕蛋 → 打散，两下到位
+       rinse 过水（炒面、红薯粉）：干料进盆吸水泡开 → 捞起沥水，两下到位
+       peel  收拾（鱿鱼抹膜、扇贝开壳）：一下就到位 */
+  var PREP_3D = {
+    coldnoodle: 'egg',
+    noodle: 'cut', bean: 'cut', stinky: 'cut', tofu: 'cut', chicken: 'cut', beef: 'cut',
+    chowmein: 'rinse', hotsour: 'rinse',
+    squid: 'peel', scallop: 'peel'
+  };
+  /* 动作 → 规格与进度上限 */
+  var PREP_ACT = {
+    cut: { max: 8, label: '段' },
+    egg: { max: 2, label: '下' },
+    rinse: { max: 2, label: '下' },
+    peel: { max: 1, label: '下' }
+  };
+  function prepAct(dish) { return dish ? (PREP_3D[dish.id] || null) : null; }
+  function actSpec(act, dish) {
+    if (act === 'cut') return dishSpec(dish);
+    return PREP_ACT[act] ? PREP_ACT[act].max : 1;
+  }
+  var PIECE_KNOB = {
+    1: { doneness: 0, win: 1.00 },
+    2: { doneness: 2, win: 1.00 },
+    4: { doneness: 4, win: 0.96 },
+    8: { doneness: 6, win: 0.92 }
+  };
+  function dishSpec(dish) { return (dish && dish.spec) || 4; }
+
+  function prepOn() { return !tutSafe(); }
+  function prepReady(dish) { return !!prepAct(dish); }
+
+  /* 本题给当前下单顾客挑的菜；没有顾客就用玩家点的那道 */
+  function prepTargetIdx(idx) { return idx; }
+
+  function prepStart(idx) {
+    if (!D || S.phase !== 'serve') return false;
+    var dish = DISHES[idx];
+    if (!dish || !MATS[dish.id]) return false;
+    if (D.dish) {
+      UI.float(D.burned01 >= 0.85 ? '糊透了 · 先刷锅倒掉' : '锅里还有菜 · 先出锅', '#ffc07a', 0.5, 0.72);
+      return false;
+    }
+    var others = [];
+    for (var k in MATS) if (k !== dish.id) others.push(k);
+    for (var i = others.length - 1; i > 0; i--) {          // 洗牌
+      var j = (Math.random() * (i + 1)) | 0;
+      var tmp = others[i]; others[i] = others[j]; others[j] = tmp;
+    }
+    var pool = [dish.id].concat(others.slice(0, PREP_SLOTS - 1));
+    for (var a = pool.length - 1; a > 0; a--) {
+      var b = (Math.random() * (a + 1)) | 0;
+      var t2 = pool[a]; pool[a] = pool[b]; pool[b] = t2;
+    }
+    D.prep = {
+      idx: idx, dish: dish, mat: dish.id, pool: pool, act: prepAct(dish),
+      step: 'pick', miss: 0, prog: 0, cuts: 0, lastJudge: ''
+    };
+    try { SFX.sfx('click'); } catch (e) {}
+    return true;
+  }
+
+  /* 点食材：挑对了就直接摆到砧板上（3D 低多边形 + 贴图） */
+  function prepPick(k) {
+    var P = D && D.prep;
+    if (!P || P.step !== 'pick') return false;
+    if (k !== P.mat) {
+      P.miss++;
+      return false;
+    }
+    P.step = 'work';
+    P.cuts = 0; P.prog = 0;
+    try { if (global.World) World.prepShow(P.mat, P.act, P.prog); } catch (e) {}
+    var MAT = MATS[P.mat];
+    UI.float(MAT.name + ' 摆上砧板', '#ffe6bd', 0.5, 0.62);
+    try { SFX.sfx('click'); } catch (e) {}
+    return true;
+  }
+
+  function prepTick(dt) {
+    var P = D && D.prep;
+    if (!P) return;
+    if (!D || S.phase !== 'serve') {
+      D.prep = null;
+      try { if (global.World) World.prepHide(); } catch (e) {}
+    }
+  }
+
+  /* 在备菜台上动一下：动作不同，进度的走法不同
+       cut: 段数翻倍（1→2→4→8），返回 'spec' / 'near' / 'off' / 'max'
+       egg: 0 整蛋 → 1 磕开 → 2 打散（2 = 规格）
+       peel: 0 带膜 → 1 处理完（1 = 规格） */
+  function prepCut() {
+    var P = D && D.prep;
+    if (!P || P.step !== 'work') return null;
+    var act = P.act || 'cut';
+    var sp = actSpec(act, P.dish);
+    /* 切类：**不受规格限制**，1→2→4→8 一路切到头为止（规格只是评分档，不是闸门）
+       ——玩家想切碎就该能切碎，切太碎由 prepFinish 判“切得太碎”扣档 */
+    if (act === 'cut') {
+      if (P.prog >= PREP_MAX_PIECES) return 'max';
+    } else if (P.prog >= sp) {
+      return 'max';
+    }
+    if (act === 'cut') P.prog = Math.min(PREP_MAX_PIECES, Math.max(1, P.prog) * 2);   // 1→2→4→8
+    else P.prog += 1;
+    P.cuts++;
+    var j;
+    if (act === 'cut') {
+      var d = Math.abs(Math.log2(P.prog / sp));
+      j = P.prog === sp ? 'spec' : (d <= 1 ? 'near' : 'off');
+      if (P.prog >= PREP_MAX_PIECES) j = P.prog === sp ? 'spec' : 'max';   // 8 段到头
+    } else {
+      j = P.prog >= sp ? 'spec' : 'near';
+    }
+    P.lastJudge = j;
+    try { if (global.World) World.prepSetCount(P.prog, true); } catch (e) {}
+    /* 每个动作自己的声音：切=刀落板、打蛋=磕+撇、过水=泡+沥、抹膜/开壳=唰
+       （以前除了切全是通用 click，玩家听不出自己在干嘛） */
+    var sn = act === 'cut' ? 'chop'
+      : act === 'egg' ? (P.prog <= 1 ? 'crack' : 'whisk')
+        : act === 'rinse' ? (P.prog <= 1 ? 'soak' : 'drain')
+          : 'wipe';
+    try { SFX.sfx(sn); } catch (e) {}
+    haptic(8);
+    return j;
+  }
+
+  /* 下锅：进度换算成起点熟度 + 火候窗口宽窄（规格对上再加一档） */
+  function prepFinish() {
+    var P = D && D.prep;
+    if (!P || P.step !== 'work') return false;
+    var act = P.act || 'cut';
+    var sp = actSpec(act, P.dish);
+    /* 没处理完不许下锅（用户：「如果上一个菜需要切，没切就点下锅，要提示一下」）
+       切类至少切一刀（2 段），其它动作至少做一次；规格不够只是扣分档，不是闸门 */
+    var need = act === 'cut' ? 2 : 1;
+    if (Math.max(0, P.prog) < need) {
+      try {
+        UI.float(act === 'cut' ? '这道菜还没切 —— 点一下砧板'
+          : act === 'egg' ? '鸡蛋还没磕开 —— 点一下砧板'
+            : act === 'rinse' ? '这个得先过水 —— 点一下砧板'
+              : '先把膜/壳处理了 —— 点一下砧板', '#ffd479', 0.5, 0.42);
+      } catch (e) {}
+      try { SFX.sfx('bump'); } catch (e) {}
+      try { if (global.World && World.prepNudge) World.prepNudge(); } catch (e) {}
+      haptic(14);
+      return false;
+    }
+    var prog = Math.max(0, P.prog), hit = prog >= sp;
+    var specMul, txt;
+    if (act === 'cut') {
+      var kn = PIECE_KNOB[prog] || PIECE_KNOB[1];
+      var d = Math.abs(Math.log2(prog / sp));
+      specMul = hit ? 1.08 : (d <= 1 ? 0.94 : 0.88);
+      txt = hit ? '规格正合 · ' + prog + ' 段'
+        : (prog > sp ? '切得太碎 · ' + prog + ' 段' : '切得太大块 · ' + prog + ' 段');
+      var bonus = { doneness: kn.doneness, win: specMul * (hit ? 1 : kn.win), txt: txt };
+      var idx0 = P.idx;
+      D.prep = null;
+      D.prepBonus = bonus;
+      try { if (global.World) World.prepFling(); } catch (e) {}
+      return startDish(idx0);
+    }
+    /* egg / rinse / peel：进度不够就少拿一档，但永远能下锅 */
+    specMul = hit ? 1.08 : (prog === 0 ? 0.90 : 0.96);
+    var names = act === 'egg'
+      ? ['没打蛋 · 整的', '碎了没打散 · 煎出花', '蛋液打散 · 嫩']
+      : (act === 'rinse'
+        ? ['没泡开 · 硬的', '泡开了没沥水 · 水塌塌', '过好水 · 顺滑']
+        : ['还没收拾 · 带壳带膜', '收拾干净 · 脆']);
+    txt = names[Math.min(names.length - 1, prog)];
+    var bonus2 = { doneness: prog * 2, win: specMul, txt: txt };
+    var idx = P.idx;
+    D.prep = null;
+    D.prepBonus = bonus2;
+    try { if (global.World) World.prepFling(); } catch (e) {}
+    return startDish(idx);
+  }
+
+  function prepCancel() {
+    var P = D && D.prep;
+    if (!P) return false;
+    D.prep = null;
+    try { if (global.World) World.prepHide(); } catch (e) {}
+    return true;
+  }
+
+  /* UI 每帧问一次：现在哪步、动作是什么、进度到哪。没有备菜就返回 null */
+  function prepState() {
+    var P = D && D.prep;
+    if (!P) return null;
+    var act = P.act || 'cut';
+    return {
+      dish: { id: P.dish.id, name: P.dish.name }, mat: P.mat, matName: MATS[P.mat].name,
+      pool: P.pool, step: P.step, miss: P.miss, act: act,
+      prog: P.prog, spec: actSpec(act, P.dish), max: (PREP_ACT[act] || PREP_ACT.cut).max,
+      unit: (PREP_ACT[act] || PREP_ACT.cut).label, cuts: P.cuts,
+      tap: MATS[P.mat].tap || '切',
+      lastJudge: P.lastJudge
+    };
+  }
+
+  /* 点菜卡片：3D 备菜已就绪的菜先备菜，其余（和教程夜）直接下锅 */
+  function tapDish(idx) {
+    if (!D) return false;
+    if (!prepOn() || !prepReady(DISHES[idx])) return startDish(idx);
+    /* 备菜台开着时再点别的菜 = 换这单要做的菜（不重建面板、不报错） */
+    if (D.prep) {
+      if (D.prep.idx === idx) return true;
+      D.prep = null;
+      try { if (global.World) World.prepHide(); } catch (e) {}
+    }
+    return prepStart(idx);
+  }
+
   function startDish(idx) {
     if (!D) return false;
     if (D.dish) {
@@ -670,6 +959,7 @@
     var dish = DISHES[idx];
     if (!dish) return false;
     D.dish = dish;
+    /* 摊主配音全关（用户：把店主的声音都给它去掉）：应单不再说话，只留锅气与 UI 反馈 */
     D.doneness = 0; D.burned01 = 0; D.tossHits = 0; D.tossTotal = 0; D.readySince = 0;
     D.rescuePending = 0; D.rescueLeft = 0; D.burnRescued = 0; D.adWaitUsed = 0;
     D.stirCount = 0; D.stirCd = 0;
@@ -687,7 +977,16 @@
       D.fryCue = 0;
     }
     D.heat = D.heat || HEAT.mid;
+    /* 刀工加成：切得准 → 一下锅就已经在熟一点的位置，绿区也更宽 */
+    if (D.prepBonus) {
+      D.doneness = Math.max(D.doneness, D.prepBonus.doneness || 0);
+      D.prepWin = D.prepBonus.win || 1;
+      D.prepTxt = D.prepBonus.txt || null;      // 带着这一锅的刀工/备菜评价，出锅时记一笔
+      if (D.prepBonus.txt) UI.float(D.prepBonus.txt, D.prepBonus.win > 1.1 ? '#8cf59a' : '#ffe6bd', 0.5, 0.56);
+      D.prepBonus = null;
+    } else { D.prepWin = 1; D.prepTxt = null; }
     D.season = { scallion: 0, chili: 0, egg: 0 };
+    D.seasonLog = [];   // 撒料顺序：点错了能「撤一勺」
     D.seasonCd = 0;
     var col = parseInt(dish.color.slice(1), 16);
     if (World.takeFood) World.takeFood(col);          // 抓菜飞进锅
@@ -726,6 +1025,7 @@
      — 挑剔客再乘 0.7；大火可以烧过头，小火到绿区顶就停住 */
   function band() {
     var w = (D && D.dish && D.dish.win ? D.dish.win : 1) * (mods.green || 1) *
+            (D && D.prepWin ? D.prepWin : 1) *
             (D && D.queue && D.queue[0] ? (D.queue[0].zoneMul || 1) : 1);
     var half = 10 * w;
     return [Math.max(58, 84 - half), Math.min(99, 84 + half)];
@@ -859,12 +1159,34 @@
     D.season = D.season || { scallion: 0, chili: 0, egg: 0 };
     if ((D.season.scallion + D.season.chili + D.season.egg) >= 3) { UI.float('今晚撒料用完了（3/3）', '#cfd6e0', 0.5, 0.72); return false; }
     D.season[k]++;
+    D.seasonLog = D.seasonLog || [];
+    D.seasonLog.push(k);
     D.seasonCd = 0.35;
     if (World.sprinkle) World.sprinkle(k);
     UI.float('撒' + s.name + ' +' + Math.round(s.mul * 100) + '%', '#ffe6bd', 0.62, 0.62);
     try { SFX.sfx('click'); } catch (e) {}
     return true;
   }
+  /* 撤掉一勺：撒料 3 次封顶，而「多辣 + 加料」正好用满 3 次，
+     一次误触（比如多辣·加蛋时按了葱）就直接锁死成 ×0.59，救不回来。
+     传 k 撤指定罐子最后一勺，不传就撤最近那一勺。 */
+  function undoSeason(k) {
+    if (!D || !D.dish) { UI.float('锅里没菜，不用撤', '#cfd6e0', 0.5, 0.72); return false; }
+    var log = D.seasonLog || [];
+    var idx = -1, i;
+    if (k) { for (i = log.length - 1; i >= 0; i--) { if (log[i] === k) { idx = i; break; } } }
+    else if (log.length) { idx = log.length - 1; }
+    if (idx < 0) { UI.float('这个罐子还没撒过', '#cfd6e0', 0.5, 0.72); return false; }
+    var key = log[idx];
+    log.splice(idx, 1);
+    D.season = D.season || { scallion: 0, chili: 0, egg: 0 };
+    D.season[key] = Math.max(0, (D.season[key] || 0) - 1);
+    var s = SEASON[key];
+    UI.float('撤掉一勺' + (s ? s.name : '料'), '#cfd6e0', 0.56, 0.62);
+    try { SFX.sfx('click'); } catch (e) {}
+    return true;
+  }
+
   function seasonMul() {
     if (!D || !D.season) return 1;
     return 1 + (D.season.scallion || 0) * 0.08 + (D.season.chili || 0) * 0.10 + (D.season.egg || 0) * 0.12;
@@ -984,6 +1306,12 @@
     if (score >= 92) D.hitStop = Math.max(D.hitStop || 0, comboTier ? 0.11 : 0.07);
     else if (comboTier) D.hitStop = 0.06;
     if (front) D.served++;
+    /* 刀工记账：结算页要能把“今晚切得怎么样”说清楚（切准 / 切得太碎 / 蛋液没打散） */
+    if (front && D.prepTxt) {
+      var tl = (D.prepTally = D.prepTally || {});
+      tl[D.prepTxt] = (tl[D.prepTxt] || 0) + 1;
+      D.prepTxt = null;
+    }
     // 菜谱图鉴：每道菜记次数 + 最好分数
     var dk = D.dish.id;
     if (!S.dex[dk]) S.dex[dk] = { n: 0, best: 0 };
@@ -1058,6 +1386,7 @@
     // 顾客反应：口味对了夸、给错菜抱怨
     if (front) {
       try {
+        Voice.use(front.fig);
         if (!match) Voice.say('wrong');
         else if (demandLv && score >= 80) Voice.say('praise');
         else Voice.say('thanks');
@@ -1135,6 +1464,9 @@
   var REG_PANTS = [0x2f3a52, 0x3d3a34, 0x4a4038, 0x2c3a44];
   var REG_SKIN = [0xf0c9a4, 0xe2b48c, 0xcf9c74];
   var REG_STYLE = ['jacket', 'hoodie', 'stripe', 'plain'];
+  // 熟客的立绘（存进 look 一起保存，重建时永远同一张脸）
+  var REG_FIGS = ['customer_b_middle_man', 'customer_a_young_woman', 'customer_e_elderly_woman',
+    'customer_d_worker', 'customer_c_student'];
   function regularLook() {
     if (!S.regulars) S.regulars = [];
     var pool = S.regulars;
@@ -1148,7 +1480,8 @@
         skinHex: REG_SKIN[i % REG_SKIN.length],
         style: REG_STYLE[i % REG_STYLE.length],
         face: (i * 3 + 1) % 8,
-        hat: null
+        hat: null,
+        fig: REG_FIGS[i % REG_FIGS.length]
       });
       save();
     }
@@ -1173,15 +1506,26 @@
   var __reg = -1;
   function spawnCustomer() {
     // 一次只来一位：摊前这位没做完之前，下一位不来。
-    // （原来是 3 位一起排，玩家手上根本没那么多时间，等于一直在赔耐心）
-    // 平时一次只来一位（玩家手上没那么多时间）；爆单时允许两位，耐心条/催单/巡查加罚才真正生效
-    var qcap = (D && D.rushT > 0) ? 2 : 1;
+    // 爆单（rushT）也不开到两位——用户明确要求「上个没结束下一个不要来」，
+    // 爆单只保留价格×1.2 / 来客间隔变短，不变成双排。
+    var qcap = 1;
     if (!D || D.queue.length >= qcap) return;
     var slot = freeCustSlot();
     if (slot < 0) return;
     var qIdx = D.queue.length;
     var dish = rollDish();
     var want = rollWant(dish);
+    /* 教程夜的第一位客人：固定「铁锅炒饭 · 微辣」、不要加料。
+       教程要按顺序教「看单 → 下锅 → 点辣罐 → 颠锅 → 出锅」，随机单子会撞出
+       “客人写不辣、教程却指着辣椒”的死结（真机截图：他写的字是“微辣/不辣”和高亮不一致，
+       照着高亮做就直接扣钱）。炒饭是唯一绿区最宽、且是 stiring 类的菜，颠锅 8 下就能熟。
+       辣度故意给「微辣」= 一下：这一步教的是“照着单子撒一次就过”。旧版给多辣（两下），
+       玩家点完一下看到辣椒还在高亮，会以为教程坏了（真机反馈就是这个）。 */
+    if (tutSafe() && !D.tutGuest) {
+      D.tutGuest = 1;
+      dish = DISHES[0];
+      want = { chili: 1, extra: null };
+    }
     var kind = rollCustomerKind(D.place);
     var look = kind.id === 'regular' ? regularLook() : null;
     var pat = CFG.patience * kind.patienceMul;
@@ -1198,14 +1542,19 @@
     D.queue.push({ dish: dish, want: want, left: pat, max: pat, who: (Math.random() * 3) | 0, kind: kind.id, payMul: kind.payMul, zoneMul: kind.zoneMul, slot: slot, reg: reg2 ? reg2.id : null, regName: reg2 ? reg2.name : null });
     World.spawnCustomer(slot, World.ST.queueZ - (qIdx === 0 ? 1.6 : 2.8 + qIdx * 0.4), kind.id, look);
     World.setOrder(slot, dish);            // 头顶气泡：这一位要什么菜
+    var q0 = D.queue[D.queue.length - 1];
+    if (q0) q0.fig = (World.figOf && World.figOf(slot)) || null;   // 立绘决定音色
+    /* 一出现就开始解码这套真人片段（走到摊前要 0.6~1.2s，够解码第几条了），
+       点单时不再回退到合成音，才不会“男客女声”。 */
+    try { if (global.Voice && q0 && q0.fig) Voice.preload(q0.fig); } catch (e) {}
     // 每个新客人都要喊话（原来只有排到第一位的会喊，等于语音只出现一次）
-    setTimeout(function () { sayOrder(dish, want); }, 120);
+    setTimeout(function () { sayOrder(dish, want, q0 && q0.who, q0 && q0.fig); }, 120);
   }
-  /* 顾客点单：气泡文字 + 语音台词，队列推进时也靠它喊下一句 */
-  function sayOrder(dish, want) {
+  /* 顾客点单：气泡文字 + 语音台词，队列推进时也靠它喊下一句。fig = 立绘（决定音色） */
+  function sayOrder(dish, want, who, fig) {
     var txt = dish.name.replace(/^(铁锅|爆炒|铁板|豉油)/, '') + '，' + wantText(want);
     UI.float('“老板，来份' + txt + '”', '#ffe6bd', 0.5, UI.LANE.order);
-    try { if (global.Voice) Voice.order(dish, want); } catch (e) {}
+    try { if (global.Voice) Voice.order(dish, want, who, fig); } catch (e) {}
   }
 
   /* 队首那一位占用的物理槽位 */
@@ -1236,7 +1585,7 @@
       // 耐心过半后催一句（每人只催一次）
       if (i === 0 && !D.queue[i].urged && D.queue[i].left < D.queue[i].max * 0.45) {
         D.queue[i].urged = true;
-        try { Voice.say('hurry'); } catch (e) {}
+        try { Voice.use(D.queue[i].fig); Voice.say('hurry'); } catch (e) {}
         UI.float('“快点啊老板”', '#ffc07a', 0.5, UI.LANE.order);
       }
     }
@@ -1372,6 +1721,7 @@
     lastResult = {
       reason: reason, takings: D.takings, fine: D.fine, rent: D.rent, carry: carry, net: net,
       place: D.place.name, served: D.served, perfect: D.perfect, bestCombo: D.bestCombo,
+      prep: D.prepTally || null,
       rep: S.rep, caught: D.caught, escaped: D.escaped, adDoubled: D.adDoubled,
       dgoal: dg ? dg.txt : null, dgoalHit: dgHit, dgoalPay: dgHit ? dg.pay : 0,
       fineRate: D.fineRate, betStep: D.betStep, pads: D.pads, dodge: D.dodge,
@@ -1401,6 +1751,39 @@
       }, 420);
     }
     UI.showResult(lastResult);
+  }
+
+  /* 中途退出（刷新 / 被系统回收）的补结算：钱不会白干，但也不会变成“刷新免罚”。
+     正在被追（alert/chase）时刷新，按「被巡检查到」算，罚款、降口碑照旧。 */
+  function settleAbandoned(n) {
+    var takings = Math.max(0, Math.round(n.takings || 0));
+    var chased = n.phase === 'alert' || n.phase === 'chase';
+    var fine = (chased && !n.noFine) ? Math.round(takings * (n.fineRate || CFG.fineRate)) : 0;
+    var rent = Math.max(0, Math.round(n.rent || 0));
+    var carry = Math.max(0, takings - fine);
+    var net = Math.max(0, carry - rent);
+    S.money = Math.max(0, Math.round(S.money + net));
+    if (net > (S.bestNet || 0)) S.bestNet = net;
+    if (carry > S.best) S.best = carry;
+    S.lastCarry = net;
+    if (chased) { S.rep = Math.max(0, S.rep - 15); S.cleanDays = 0; }
+    else { S.cleanDays = (S.cleanDays || 0) + 1; }
+    S.board.push({ day: S.day, carry: carry, place: (n.place || '夜市'), reason: 'offline', w: weekKey() });
+    S.board.sort(function (a, b) { return b.carry - a.carry; });
+    S.board = S.board.slice(0, 10);
+    lastResult = {
+      reason: 'offline', offline: true, takings: takings, fine: fine, rent: rent, carry: carry, net: net,
+      place: (n.place || '夜市'), served: n.served || 0, perfect: n.perfect || 0, bestCombo: n.bestCombo || 0,
+      rep: S.rep, caught: chased, escaped: !chased, adDoubled: false,
+      dgoal: null, dgoalHit: false, dgoalPay: 0, fineRate: n.fineRate || CFG.fineRate,
+      prevCarry: 0, bestCarry: Math.round(S.best), record: false, prevBestNet: 0,
+      rivalRank: 0, rivals: null, ach: []
+    };
+    S.pendingNight = null;
+    setPhase('result');
+    save();
+    submitScore(carry);
+    try { UI.showResult(lastResult); } catch (e) {}
   }
 
   function submitScore(carry) {
@@ -1545,6 +1928,10 @@
       SFX.setPhase(p === 'pick' ? 'home' : p === 'result' ? 'home' : p);
       if (p !== 'serve' && p !== 'alert') SFX.sizzle(0);
     } catch (e) {}
+    /* 开张不再喊（用户：`摊主的吆嗝声给去掉了，摊主不要有吆嗝声了`），直接静音开档 */
+    if (p === 'serve') {
+      try { if (D) D._saidOpen = 1; } catch (e) {}
+    }
   }
 
   function goPick() {
@@ -1729,12 +2116,14 @@
       }
 
     } else if (p === 'serve') {
+      prepTick(dt);
       servingTick(dt);
       if (D.rivals) {
         for (var ri = 0; ri < D.rivals.length; ri++) D.rivals[ri].earn += D.rivals[ri].rate * dt * 0.9;
       }
 
     } else if (p === 'alert') {
+      prepTick(dt);
       servingTick(dt);               // 客人/锅/收摊（收满即切 chase）
       if (S.phase === 'alert') {
         D.alertT -= dt;
@@ -1790,6 +2179,7 @@
     if (!(raw > 0)) return;
     var dt = Math.min(0.1, raw);       // 切后台/卡顿后的巨型 dt 仍然是上限，不追
     if (dt <= SUB) { frameSafe(dt); return; }
+    S.playSec = (S.playSec || 0) + dt;   // 云存档的游玩时长以前恒为 0（只写出没累加）
     var n = Math.min(3, Math.ceil(dt / SUB));
     var step = dt / n;
     for (var i = 0; i < n; i++) frameSafe(step);
@@ -1811,7 +2201,7 @@
       up: { bike: S.bike, wok: S.wok, stall: S.stall, shop: S.shop },
       mods: (function () { var m = mods || {}; function f(k) { var v = m[k]; return typeof v === "number" && isFinite(v) ? +v.toFixed(2) : 0; }
         return { speed: f("speed"), unit: f("unit"), green: f("green"), pack: f("pack"), traffic: f("traffic"), priceMul: f("priceMul"), stamina: f("stamina") }; })(),
-      fx: S.fx || 'full', cityBuff: S.cityBuff || null, cityDay: S.cityDay || 0
+      fx: S.fx || 'full', bub: S.bub === 0 ? 0 : 1, cityBuff: S.cityBuff || null, cityDay: S.cityDay || 0
     };
     if (D) {
       o.stamina = Math.round(D.stamina); o.staminaMax = Math.round(D.staminaMax || (mods && mods.stamina) || 100);
@@ -1914,6 +2304,7 @@
       try { SFX.sfx('fanfare'); } catch (e) {}
     }
     if (D.rushT > 0) D.rushT = Math.max(0, D.rushT - dt);
+    // （揽客吆喝已按用户要求去掉：夜市环境声里已经有人声，再叠老板吆喝就吵了）
     // 鼓点
     D.beat = (D.beat + dt / CFG.beatCycle) % 1;
     // 客人：地上堆的残渣越多，路过的人越少
@@ -2091,6 +2482,8 @@
     World.setPhase('home');
     setPhase('home');
     UI.boot();
+    // 上次没摆完就退出了（刷新 / 被系统回收）：当场补结算，不让一晚白干
+    if (S.pendingNight) { try { settleAbandoned(S.pendingNight); } catch (e) { S.pendingNight = null; save(); } }
     // 连签：UI 就绪后再飘字，不然被开屏盖住
     var dk = checkDaily();
     if (dk) {
@@ -2123,7 +2516,7 @@
       }
     } catch (e) {}
     // 正常启动：回到首页 + 首次玩家跑教程（Gemini 为了自测把它改成了直进炒菜沙盘，已恢复）
-    maybeTutorial();
+    if (S.phase !== 'result') maybeTutorial();
     lastT = 0;
     raf = requestAnimationFrame(loop);
     var ld = document.getElementById('loading');
@@ -2141,11 +2534,16 @@
     CITY: CITY, goCity: goCity, buyCity: buyCity, leaveCity: leaveCity, departHome: departHome,
     enterShop: enterShop, shopOf: shopOf, currentShop: currentShop, finishBuy: finishBuy, miniDone: miniDone,
     MINI: MINI, miniOf: miniOf, miniDone: miniDone, rivalRank: rivalRank,
-    startDish: startDish, setHeat: setHeat, toss: toss, stir: stir, plate: plate,
-    canPlate: canPlate, judgeWin: judgeWin, washPan: washPan, addSeason: addSeason, seasonMul: seasonMul,
+    startDish: startDish, prepOn: prepOn, prepReady: prepReady, prepState: prepState, prepPick: prepPick,
+    prepCut: prepCut, prepFinish: prepFinish, prepCancel: prepCancel, tapDish: tapDish, MATS: MATS,
+    PREP_MAX: PREP_MAX_PIECES,
+    setHeat: setHeat, toss: toss, stir: stir, plate: plate,
+    canPlate: canPlate, judgeWin: judgeWin, washPan: washPan, addSeason: addSeason, undoSeason: undoSeason, seasonMul: seasonMul,
     holdRide: holdRide, holdPack: holdPack, sprint: sprint, lane: setLane, chaseHint: chaseHint,
     fx: function () { return S.fx || "full"; },
     setFx: function (v) { S.fx = v; save(); if (UI && UI.applyFx) UI.applyFx(v); },
+    bub: function () { return S.bub === 0 ? 0 : 1; },
+    setBub: function (v) { S.bub = v ? 1 : 0; save(); if (UI && (UI.applyBub || UI.applyFx)) (UI.applyBub || UI.applyFx)(); },
     buy: buy, reset: reset, nextDay: nextDay, adDouble: adDouble, adBoost: adBoost, adFineBack: adFineBack,
     adTrafficNow: adTrafficNow, canAdTrafficNow: canAdTrafficNow, adBurnRescue: adBurnRescue, adPatience: adPatience,
     ACH: ACH, DG: DG, betTraffic: betTraffic, currentFine: currentFine,
@@ -2185,7 +2583,7 @@
     },
     mods: mods, judgeWin: judgeWin, band: band, fmt: fmtMoney, repMul: repMul, comboMult: comboMult, comboTip: comboTip,
     clearLitter: clearLitter, sweep: clearLitter,
-    save: save, load: load, cloudBoot: cloudBoot, haptic: haptic, bindLifecycle: bindLifecycle, tutDone: tutDone, refreshHome: function () { UI.refreshHome(); },
+    save: save, load: load, redeem: redeem, cloudBoot: cloudBoot, haptic: haptic, bindLifecycle: bindLifecycle, tutDone: tutDone, refreshHome: function () { UI.refreshHome(); },
     tutSafe: tutSafe,
     day: function () { return D; },
     now: nowMs,                 // 玩法时钟（ms）：flip/fry 窗口、出锅速度分都用它，advanceTime 快进时同源

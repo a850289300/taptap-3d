@@ -1,0 +1,22 @@
+import { chromium } from 'file:///C:/Users/baochuan/AppData/Roaming/npm/node_modules/openclaw/node_modules/playwright-core/index.mjs';
+import http from 'node:http';
+import fs from 'node:fs';
+const html = fs.readFileSync('233/dist/index.html', 'utf8');
+const srv = http.createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end(html); }).listen(8791);
+const b = await chromium.launch({ headless: true, channel: 'chrome', args: ['--mute-audio'] });
+const p = await b.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2 });
+const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+await p.goto('http://127.0.0.1:8791/', { waitUntil: 'load' });
+await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
+await p.reload({ waitUntil: 'load' });
+await p.waitForTimeout(1500); await p.mouse.click(400, 200);
+await p.screenshot({ path: '.run/local/shots/s80-home.png' });
+// 模拟 Chrome 80：不认 flex gap / aspect-ratio
+await p.addStyleTag({ content: '*{gap:0 !important} *{aspect-ratio:auto !important} *{inset:auto !important}' });
+await p.waitForTimeout(300);
+await p.screenshot({ path: '.run/local/shots/s80-home-nogap.png' });
+const ads = await p.evaluate(() => window.Ads && window.Ads.state());
+const probe = await p.evaluate(() => window.Ads && window.Ads.probe());
+console.log('Ads.state =', ads, '| probe =', JSON.stringify(probe));
+console.log('errs:', errs.length, errs.slice(0, 3));
+await b.close(); srv.close();

@@ -1,0 +1,32 @@
+{
+  "name": "夜市暴富模拟器：一口铁锅赚百万",
+  "packageType": 1024,
+  "icon": "https://sakura-build-v2.233leyuan.com/developer/ai/resource/f92fef3b4f4648d6a5aa4a735d0e1565eaw.jpg",
+  "snapshots": [
+    "https://sakura-build-v2.233leyuan.com/developer/ai/resource/3b55a2b6382b43a294b52f60a186cb3fcpw.jpg",
+    "https://sakura-build-v2.233leyuan.com/developer/ai/resource/9495519ad1484208bab92b31aba4ed0bkad.jpg",
+    "https://sakura-build-v2.233leyuan.com/developer/ai/resource/5c3be00f56be447c882256ea7e5b0176fvu.jpg",
+    "https://sakura-build-v2.233leyuan.com/developer/ai/resource/52e12208bec64141a007fd0bd66df19dcwc.jpg"
+  ],
+  "cover2": "https://sakura-build-v2.233leyuan.com/developer/ai/resource/03fae00a9ec743c18de7e55012d97d56vxn.jpg",
+  "description": "一辆三轮车、一口铁锅，从老街巷口摆到夜市擂台第一。\n\n· 备料：切配、打蛋、过水、抹膜开壳，点砧板随便切，切到 8 段就是规格正合\n· 掌火：猛火爆炒、中火稳炒、小火保温，出锅要卡住熟度\n· 点单：顾客会说要多辣、加不加料，听清楚再做\n· 生存：躲巡检、抢摊位、攒口碑，一夜一夜把摊子做成整条街的招牌\n\n12 道夜市小吃，从烤冷面到铁板牛柳，切配手势各不相同。",
+  "updateDescription": "修复激励视频发奖：完整看完后奖励一定到账（之前会把中途态的第一次回调当成结局，导致不发奖）；广告未完成或被拒时给出明确提示；新增左上角连点 5 下的广告诊断面板。",
+  "brief": "一夜一锅，从三轮车摆到夜市第一",
+  "ageAppropriateInfo": null,
+  "revenueTypes": [
+    2
+  ],
+  "isLandscape": true,
+  "properties": [
+    {
+      "type": 1,
+      "originalDestGameIds": []
+    }
+  ],
+  "bundleUrl": "https://sakura-build-v2.233leyuan.com/developer/ai/resource/b187cb4cbaa146d6b87c6b5dbb1de980qhw.zip",
+  "bundleEntry": "index.html",
+  "buildEntry": "index.html",
+  "bundleSize": 5056364,
+  "buildSize": 5056364,
+  "bundleMd5": "b779c9298d67f6b0ceea7543060ec4bd"
+}

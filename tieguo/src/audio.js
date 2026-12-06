@@ -35,6 +35,100 @@
     startMusic();
   }
 
+  /* ------------------------------------------------ 真·音频素材（Maker 生成）
+     单文件包不能引用外部 mp3，所以素材只能 base64 内嵌（tools/mk-audio.js 压出来的）。
+     解码是异步的：没解好就先不出声，绝不阻塞游戏——所有 playSmp 都是「有就播，没有就跳过」。 */
+  var smpBuf = {}, smpBusy = {};
+  function smpData() { return global.AUDIO_DATA || null; }
+  function smpDecode(name) {
+    if (smpBuf[name] !== undefined || smpBusy[name]) return;
+    var d = smpData();
+    var it = d && d[name];
+    if (!it || !ctx) return;
+    smpBusy[name] = 1;
+    try {
+      var bin = global.atob(it.b64), n = bin.length, u8 = new Uint8Array(n);
+      for (var i = 0; i < n; i++) u8[i] = bin.charCodeAt(i);
+      ctx.decodeAudioData(u8.buffer, function (b) {
+        smpBuf[name] = b;
+        delete smpBusy[name];
+        if (name === 'mus' || name === 'amb' || name === 'wok') startMusic();
+      }, function () {
+        smpBuf[name] = null;     // 解码失败 → 退回程序化音乐
+        delete smpBusy[name];
+      });
+    } catch (e) { delete smpBusy[name]; }
+  }
+  function playSmp(name, opt) {
+    opt = opt || {};
+    if (muted || !init()) return 0;
+    if (smpBuf[name] === undefined) { smpDecode(name); return 0; }
+    var b = smpBuf[name];
+    if (!b) return 0;
+    try {
+      var src = ctx.createBufferSource();
+      src.buffer = b;
+      var g = ctx.createGain();
+      g.gain.value = opt.gain == null ? 0.9 : opt.gain;
+      src.connect(g); g.connect(opt.bus || sfxBus);
+      src.start();
+      return 1;
+    } catch (e) { return 0; }
+  }
+
+  /* 背景音乐三层（全部是 Maker 生成的真音频，base64 内嵌在 audio-data.js）
+     · mus —— 主曲（Suno，121s 无缝循环），顶掉原来那套程序化循环乐；
+     · amb —— 夜市环境声（人群/叫卖/碗碟，60s loop），永远垫在最底下；
+     · wok —— 锅气滋滋（20s loop），只在炒菜冒烟时叠一层。
+     都直连 master，不走 musBus 的 lowpass：那条滤镜是给「家里闷一点」的程序化乐配的，
+     真曲子进去会又糊又小声。 */
+  var LAYERS = { mus: null, amb: null, wok: null };   // { src, gain }
+  var wokWanted = false;
+  function layerLevel(name) {
+    var p = song.phase;
+    if (name === 'mus') return p === 'home' ? 0.30 : 0.36;
+    if (name === 'amb') return p === 'home' ? 0.20 : 0.15;
+    return wokWanted ? 0.15 : 0.0001;
+  }
+  function startLayer(name) {
+    if (!ctx || muted) return false;
+    if (smpBuf[name] === undefined) { smpDecode(name); return false; }
+    if (!smpBuf[name]) return false;
+    if (LAYERS[name]) return true;
+    try {
+      var src = ctx.createBufferSource();
+      src.buffer = smpBuf[name]; src.loop = true;
+      var g = ctx.createGain(); g.gain.value = 0.0001;
+      src.connect(g); g.connect(master);
+      src.start();
+      LAYERS[name] = { src: src, gain: g };
+      g.gain.setTargetAtTime(layerLevel(name), ctx.currentTime, 0.9);
+      return true;
+    } catch (e) { return false; }
+  }
+  function stopLayer(name) {
+    var L = LAYERS[name];
+    if (!L) return;
+    try { L.src.stop(); } catch (e) {}
+    LAYERS[name] = null;
+  }
+  function stopLayers() { stopLayer('mus'); stopLayer('amb'); stopLayer('wok'); }
+  function refreshLayers() {
+    if (!ctx) return;
+    Object.keys(LAYERS).forEach(function (k) {
+      var L = LAYERS[k];
+      if (L) { try { L.gain.gain.setTargetAtTime(layerLevel(k), ctx.currentTime, 0.7); } catch (e) {} }
+    });
+  }
+  /* 锅气层：炒菜时给 true，收火给 false（素材还没解好就等下次） */
+  function setWok(on) {
+    wokWanted = !!on;
+    if (!ctx || muted) return;
+    if (wokWanted) startLayer('wok');
+    var L = LAYERS.wok;
+    if (L) { try { L.gain.gain.setTargetAtTime(layerLevel('wok'), ctx.currentTime, 0.25); } catch (e) {} }
+  }
+
   /* 报数额：优先用系统 TTS（TapTap 容器里不一定有，没有就只留钱匣声）。
      节流 1.1s，避免连点收钱时像复读机。 */
   var TTS_OK = !!(global.speechSynthesis && global.SpeechSynthesisUtterance);
@@ -101,6 +195,52 @@
   var S = {
     click: function () { tone({ type: 'square', f: 700, f2: 900, dur: 0.05, gain: 0.10 }); },
 
+    // 切菜：刀落砧板（高频瞬态 + 木头闷响），完美那刀更脆
+    chop: function () {
+      noise({ type: 'bandpass', f: 2600, f2: 900, dur: 0.07, gain: 0.20, q: 1.1, attack: 0.002 });
+      tone({ type: 'triangle', f: 300, f2: 190, dur: 0.07, gain: 0.12 });
+      noise({ type: 'lowpass', f: 420, dur: 0.10, gain: 0.10, q: 0.8, delay: 0.012 });
+    },
+    chopSoft: function () {
+      noise({ type: 'lowpass', f: 1500, f2: 500, dur: 0.08, gain: 0.12, q: 0.9, attack: 0.004 });
+      tone({ type: 'triangle', f: 220, f2: 150, dur: 0.08, gain: 0.08 });
+    },
+
+    /* 打蛋：磕蛋（脆、短、硬）+ 打散（筷子刮碙的湿黏声）。
+       以前四个备菜动作全放同一个 'click'，打蛋听着像点按钮 */
+    crack: function () {
+      noise({ type: 'bandpass', f: 3400, f2: 1600, dur: 0.05, gain: 0.20, q: 1.7, attack: 0.001 });
+      tone({ type: 'triangle', f: 980, f2: 520, dur: 0.045, gain: 0.11 });
+      noise({ type: 'lowpass', f: 700, f2: 260, dur: 0.09, gain: 0.08, q: 0.9, delay: 0.012 });
+    },
+    whisk: function () {
+      noise({ type: 'bandpass', f: 1500, f2: 2800, dur: 0.20, gain: 0.12, q: 1.0, attack: 0.01 });
+      noise({ type: 'bandpass', f: 2400, f2: 1200, dur: 0.16, gain: 0.07, q: 1.4, delay: 0.06 });
+      tone({ type: 'sine', f: 420, f2: 300, dur: 0.12, gain: 0.05, delay: 0.02 });
+    },
+
+    /* 过水：泡开（水涌上来的闷响）+ 沥水（一串水滴落回盆里） */
+    soak: function () {
+      noise({ type: 'bandpass', f: 480, f2: 1300, dur: 0.30, gain: 0.16, q: 0.7, attack: 0.02 });
+      noise({ type: 'bandpass', f: 2200, f2: 900, dur: 0.22, gain: 0.07, q: 1.2, delay: 0.05 });
+      tone({ type: 'sine', f: 190, f2: 120, dur: 0.24, gain: 0.06 });
+    },
+    drain: function () {
+      for (var i = 0; i < 4; i++) {
+        var d = i * 0.055;
+        tone({ type: 'sine', f: 700 + i * 120, f2: 1400 + i * 120, dur: 0.05, gain: 0.07, delay: d });
+        noise({ type: 'bandpass', f: 2600, f2: 1600, dur: 0.04, gain: 0.06, q: 1.6, delay: d });
+      }
+      noise({ type: 'lowpass', f: 900, f2: 400, dur: 0.18, gain: 0.05, q: 0.7, delay: 0.02 });
+    },
+
+    /* 抹膜 / 开壳：手抹过去的一声“唰” */
+    wipe: function () {
+      noise({ type: 'bandpass', f: 900, f2: 2600, dur: 0.17, gain: 0.15, q: 0.8, attack: 0.008 });
+      noise({ type: 'highpass', f: 3600, f2: 1600, dur: 0.13, gain: 0.06, q: 1.0, delay: 0.03 });
+      tone({ type: 'triangle', f: 320, f2: 210, dur: 0.10, gain: 0.05 });
+    },
+
     // 点火：气声 + 低频轰一下
     ignite: function () {
       noise({ type: 'bandpass', f: 320, f2: 2400, dur: 0.34, gain: 0.16, q: 0.9 });
@@ -141,22 +281,28 @@
     },
 
     coin: function (n) {
+      if (playSmp('coin_drop', { gain: 0.85 })) return;
       var c = Math.max(1, Math.min(5, n || 3));
       for (var i = 0; i < c; i++) {
         tone({ type: 'square', f: NOTE(88), dur: 0.07, gain: 0.07, delay: i * 0.045 });
       }
     },
 
-    /* 到账：收银机「叮——喷」+ 报数额。
-       玩家原话「收钱的时候要有声音比如到账多少钱这种」，所以先钱匣子声，再报金额。 */
+    /* 到账：真录音（硬币落铁盒 + 手机收款叮咚），大额换另一条。
+       素材没解好时退回原来的合成声，保证任何情况下都有反馈。 */
     cashier: function (amount) {
       var n = Math.max(0, Math.round(amount || 0));
+      /* 摊主人声已全部关掉：金额不再念，只靠飘字 + 现金音效 */
+      if (playSmp(n >= 200 ? 'cash_big' : 'cash_in', { gain: 1.0 })) return;
       tone({ type: 'sine', f: 2093, dur: 0.16, gain: 0.15 });
       tone({ type: 'sine', f: 2637, dur: 0.22, gain: 0.11, delay: 0.02 });
       tone({ type: 'triangle', f: 230, f2: 120, dur: 0.18, gain: 0.13, delay: 0.08 });
       noise({ type: 'bandpass', f: 1800, f2: 600, dur: 0.2, gain: 0.09, q: 1.1, delay: 0.06 });
-      if (n > 0) speak('到账 ' + n + ' 元');
     },
+
+    /* 结账提示（下单确认/小费） */
+    ding: function () { if (!playSmp('checkout_ding', { gain: 0.7 })) S.bell(); },
+    tip: function () { playSmp('tip_coin', { gain: 0.8 }); },
 
     /* 连击阶梓：每爬一级音高往上跳一个五度，级别越高越“炸”。
        lv 1→3 级（连击 3/6/10），没有它的话连击只是个数字，玩家听不出自己在起飞 */
@@ -183,11 +329,11 @@
       tone({ type: 'sawtooth', f: 150, f2: 70, dur: 0.4, gain: 0.10 });
     },
 
-    // 巡检喇叭：两声扫频
+    // 巡检喇叭：三声“嘟嘟嘟”扫频（摊主不再喊话，全靠这个报警）
     alarm: function () {
-      for (var i = 0; i < 2; i++) {
-        tone({ type: 'sawtooth', f: 480, f2: 760, dur: 0.30, gain: 0.16, delay: i * 0.34 });
-        tone({ type: 'square', f: 240, f2: 380, dur: 0.30, gain: 0.06, delay: i * 0.34 });
+      for (var i = 0; i < 3; i++) {
+        tone({ type: 'sawtooth', f: 560, f2: 880, dur: 0.22, gain: 0.20, delay: i * 0.26 });
+        tone({ type: 'square', f: 300, f2: 430, dur: 0.22, gain: 0.09, delay: i * 0.26 });
       }
     },
 
@@ -448,10 +594,22 @@
       });
     }
     try { musFilter.frequency.setTargetAtTime(song.phase === 'home' ? 2200 : 3800, ctx.currentTime, 0.4); } catch (e) {}
+    refreshLayers();
   }
 
   function startMusic() {
     if (!ctx || muted) return;
+    /* 先起真音频三层：主曲 + 环境声（没解好就跳过，不阻塞） */
+    var track = startLayer('mus');
+    startLayer('amb');
+    if (wokWanted) startLayer('wok');
+    if (track) {
+      /* 有真曲子了 → 程序化循环乐彻底退场（否则两层旋律打架） */
+      stopSongSources();
+      refreshLayers();
+      return;
+    }
+    /* 素材还没解好/解码失败时，先让程序化乐顶着，解好会回调 startMusic 重来 */
     if (song.running && song.srcs.ride) { applyPhase(); return; }
     song.running = false;
     if (!song.bufs.ride) {
@@ -472,13 +630,17 @@
     applyPhase();
   }
 
-  function stopMusic() {
-    if (!song.running) return;
-    song.running = false;
+  function stopSongSources() {
+    if (song.timer) { clearInterval(song.timer); song.timer = null; }
     Object.keys(song.srcs).forEach(function (k) {
       try { song.srcs[k].stop(); } catch (e) {}
     });
-    song.srcs = {}; song.gains = {};
+    song.srcs = {}; song.gains = {}; song.running = false;
+  }
+
+  function stopMusic() {
+    stopLayers();
+    stopSongSources();
   }
 
   /* ---------------------------------------------------------------- 对外 */
@@ -490,7 +652,7 @@
       var fn = S[name];
       if (fn) { try { fn(arg); } catch (e) {} }
     },
-    sizzle: function (v) { if (v > 0.01) { if (!ctx) return; } sizzleLevel(v); },
+    sizzle: function (v) { setWok(v > 0.05); if (v > 0.01) { if (!ctx) return; } sizzleLevel(v); },
     sizzleOff: sizzleOff,
     // 0=家里 1=骑车 0.8=炒菜
     setPhase: function (phase) {
@@ -514,9 +676,26 @@
     debug: function () {
       return {
         ok: !!ctx, state: ctx ? ctx.state : 'none', failed: failed,
-        music: song.running, intensity: song.intensity,
+        music: song.running,
+        layers: Object.keys(LAYERS).filter(function (k) { return !!LAYERS[k]; }),
+        layerLv: (function () {
+          var o = {};
+          Object.keys(LAYERS).forEach(function (k) { if (LAYERS[k]) o[k] = +LAYERS[k].gain.gain.value.toFixed(3); });
+          return o;
+        })(), intensity: song.intensity,
         bufs: Object.keys(song.bufs).length, rendering: song.rendering, tempo: BPM[song.phase] || 0,
-        musGain: musBus ? +musBus.gain.value.toFixed(2) : null
+        musGain: musBus ? +musBus.gain.value.toFixed(2) : null,
+        /* 每条已渲染循环的 RMS：>0.01 即证明里面真有声音，
+           不是“bufs 有数字但全静音”的假通过 */
+        rms: (function () {
+          var o = {};
+          Object.keys(song.bufs).forEach(function (k) {
+            var d = song.bufs[k].getChannelData(0), s = 0, n = Math.min(d.length, 22050);
+            for (var i = 0; i < n; i += 4) s += d[i] * d[i];
+            o[k] = +Math.sqrt(s / Math.ceil(n / 4)).toFixed(3);
+          });
+          return o;
+        })()
       };
     },
     setMuted: function (m) {
@@ -525,6 +704,8 @@
       if (muted) {
         S.sizzleOffClick && null;
         ambOff();
+        setWok(false);
+        stopLayers();
         if (sizzleGain && ctx) { try { sizzleGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05); } catch (e) {} }
         if (musBus && ctx) { try { musBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.15); } catch (e) {} }
       } else {
@@ -535,7 +716,13 @@
       }
       return muted;
     },
-    toggleMute: function () { return API.setMuted(!muted); }
+    toggleMute: function () { return API.setMuted(!muted); },
+    /* 调试/自测用：已解码的素材名、BGM 是否在放 */
+    __smp: function () {
+      var out = [];
+      for (var k in smpBuf) if (smpBuf[k]) out.push(k);
+      return { ready: out, hasData: !!smpData(), layers: Object.keys(LAYERS).filter(function (k) { return !!LAYERS[k]; }), wok: wokWanted };
+    }
   };
 
   // 读档

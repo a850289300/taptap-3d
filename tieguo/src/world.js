@@ -28,6 +28,7 @@
   var STREET_SEG_LEN = 128, STREET_SEG_N = 2;
   var streetSegs = [];
   var rig = null, chaserObj = null;
+var mirrorCam = null, mirrorEl = null, mirrorOn = false;
   var stallGroup = null, stallParts = {}, decoGroup = null;
   var customers = [], steamArr = [], sparkArr = [];
 
@@ -74,10 +75,134 @@
   var keyLights = [];   // 两个场景各一盏主平行光，画质降档时要关阴影
   var vapors = [], vaporT = 0;
   var wokState = { hasFood: false, doneness: 0, tossT: 0, fireOn: false, baseColor: 0xefdfb6, dishId: 'rice', dirty: 0, dropT: 0 };
+
+  /* ---------------- 备菜砧板状态 ----------------
+     只有 3D 真的能表现的动作才走这里（现在是「切」）。
+     swing < 0 = 刀没动；fling >= 0 = 食材正在飞向锅。 */
+  var prepState = { mat: '', act: 'cut', prog: 1, hop: 0, swing: -1, fling: -1, shell: -1, rip: 0, nudge: -1 };
+
+  /* 当前台上那份食材的根节点（飞进锅、回位都用它）：
+     以前只有 cut/egg/其余全当鱿鱼，结果扇贝和面碗点下去没反馈、下锅也不飞 */
+  function prepHeadGroup() {
+    var sp = stallParts;
+    if (prepState.act === 'cut') return sp.prepPieces;
+    if (prepState.act === 'egg') return sp.prepEgg;
+    if (prepState.act === 'rinse') {
+      var r = sp.prepRinses && sp.prepRinses[prepState.mat];
+      return r ? r.root : sp.prepSquid;
+    }
+    if (prepState.mat === 'scallop') return sp.prepScallop;
+    return sp.prepSquid;
+  }
+  var _ndc = new T.Vector2(0, 0), _ray = new T.Raycaster();
+  var prepBT_EGG_Y = 0.015;      // 碗/鱿鱼回位时的基准高度（板面上方一点）
+
+  /* 备菜台上全部可能的道具（按菜切换，同一时刻只开一套） */
+  function eachPrepProp(fn) {
+    var sp = stallParts, k;
+    fn(sp.prepPieces); fn(sp.prepEgg); fn(sp.prepSquid); fn(sp.prepScallop);
+    if (sp.prepCuts) for (k in sp.prepCuts) fn(sp.prepCuts[k]);
+    if (sp.prepRinses) for (k in sp.prepRinses) fn(sp.prepRinses[k].root);
+  }
+
+  /* 按进度刷备菜台的“长相”：
+       cut   重摆段数（豆角重排、其它菜按 2/4/8 块切好）
+       egg   整蛋 → 磕开 → 蛋液
+       rinse 干料 → 泡开（盆里见水）→ 捞起沥水
+       peel  鱿鱼掀膜 / 扇贝开壳 */
+  function applyPrepLook(prog) {
+    var P = Math.max(0, prog | 0);
+    prepState.prog = P;
+    var sp = stallParts, mat = prepState.mat;
+    if (prepState.act === 'cut') {
+      if (mat === 'bean' || !(sp.prepCuts && sp.prepCuts[mat])) {
+        buildPods(P || 1);
+        return;
+      }
+      var cs = sp.prepCuts[mat], sf = cs.userData;
+      sf.whole.visible = P < 2;
+      [2, 4, 8].forEach(function (n) {
+        if (sf.states[n]) sf.states[n].visible = P === n || (n === 8 && P > 8);
+      });
+    } else if (prepState.act === 'egg') {
+      sp.prepEggWhole.visible = P < 1;        // 0 两枚整蛋
+      sp.prepEggCracked.visible = P === 1;    // 1 磕开：壳倒一边、黄完整
+      sp.prepEggLiquid.visible = P >= 2;      // 2 打散：蛋液 + 筷子
+    } else if (prepState.act === 'rinse') {
+      var rin = sp.prepRinses && sp.prepRinses[mat];
+      if (rin) {
+        rin.dry.visible = P < 1;              // 0 没下过水的干料
+        rin.wet.visible = P >= 1;             // 1 泡开
+        rin.water.visible = P === 1;          // 1 盆里还见水
+        rin.drops.visible = P >= 2;           // 2 捞起沥水（盆干、面上带水珠）
+      }
+    } else if (mat === 'scallop') {
+      /* 扇贝：开壳 = 上壳弹开、翻到旁边躺着，肉和裙边露出来（0.42s 动画在帧循环里） */
+      var open = P >= 1;
+      if (sp.prepScallopTop) {
+        if (open) {
+          if (prepState.shell < 0) prepState.shell = 0;          // 从闭合态起播
+        } else {
+          prepState.shell = -1;
+          sp.prepScallopTop.position.set(0, 0.062, 0);
+          sp.prepScallopTop.rotation.set(0, 0, 0);
+        }
+      }
+      sp.prepScallopMeat.visible = open;
+      if (open && prepState.shell === 0) sp.prepScallopMeat.scale.set(0.82, 0.82, 0.82);
+    } else {
+      /* 鱿鱼：膜抺掉 = 全部身子换成白净皮 + 略微鼓一丝 */
+      var su = sp.prepSquidSkin;
+      if (su) {
+        var want = P < 1 ? su.matA : su.matB;
+        for (var si = 0; si < su.meshes.length; si++) {
+          su.meshes[si].material = want;
+          su.meshes[si].visible = true;      // 抹完要把“拨掉的段”全部放回来
+        }
+      }
+      sp.prepSquidBody.scale.setScalar(P < 1 ? 1 : 1.04);
+    }
+  }
+  var _prepTo = new T.Vector3(-0.66, 0.105, -0.57);   // 锅心在砧板组坐标系里的位置
+
+  function podMesh(len) {
+    var m = new T.Mesh(new T.CylinderGeometry(0.017, 0.018, len, 6, 1), stallParts.prepMat.bean);
+    m.rotation.x = Math.PI / 2;                // 躺平，沿局部 z（= 板长方向）
+    m.castShadow = true; m.receiveShadow = true;
+    return m;
+  }
+
+  /* 段数 n 段：不是均匀排开的——刀切完菜会随手落到一块，所以用随机游走排：
+     段与段的间隔参差不齐，每段自己带一点偏角和偏位，8 段时还会有几段叠在别的段上。 */
+  function buildPods(n) {
+    var holder = stallParts.prepPieces;
+    if (!holder) return;
+    while (holder.children.length) holder.remove(holder.children[0]);
+    var span = 0.36;
+    var step = span / Math.max(1, n);
+    var L = Math.max(0.020, step * 0.74);      // 留缝，但缝隙是随机的，不均分
+    var z = -span / 2 + Math.random() * 0.02;
+    var x = (Math.random() - 0.5) * 0.03;
+    for (var i = 0; i < n; i++) {
+      var m = podMesh(L);
+      var py = 0.012;
+      if (n >= 4 && Math.random() < 0.28) py = 0.026;     // 少量叠在别的段上
+      m.position.set(x + (Math.random() - 0.5) * 0.026, py, z + L / 2);
+      m.rotation.y = (Math.random() - 0.5) * 0.75;
+      m.rotation.z = (Math.random() - 0.5) * 0.16;
+      holder.add(m);
+      /* 下一段接着排，但间隔随机（0.9~1.6 倍段长）、横向漂移一点 */
+      z += L + step * (0.28 + Math.random() * 0.55);
+      x += (Math.random() - 0.5) * 0.045;
+      x = Math.max(-0.11, Math.min(0.11, x));
+    }
+  }
   var panGrit = null;
   var flyBundle = null, flyT = -1, flyFrom = null, flyTo = null, flyCtl = null;
   var sprinkleArr = [];
   var rideX = 1.62; // 平滑切道横坐标，避免瞬间跳变晃眼
+// 追逃机位快照（给后视镜用：玩家自己那台相机朝前，后视镜相机要往后看）
+var chaseZNow = 0, chaseLaneX = 1.62;
   var _tmpV = new T.Vector3(), _tmpQ = new T.Quaternion(), _tmpC = new T.Color(), _burnC = new T.Color(0x2a1a12), _cookC = new T.Color(0xd99a52);
   var canopyT = 0, packT = 0;
   var rideGroup = null, rideProps = [], tourGroup = null;
@@ -190,6 +315,12 @@
     stallGroup.position.set(ST.stallX, ST.walkY, ST.stallZ);
     s.add(stallGroup);
     stallParts = stallGroup.userData;
+    if (stallParts.prepKnife) {
+      stallParts.prepKnife.userData.baseY = stallParts.prepKnife.position.y;
+      stallParts.prepKnife.userData.baseZ = stallParts.prepKnife.rotation.z;   // 立刀基准角度
+      stallParts.prepKnife.userData.baseX = stallParts.prepKnife.position.x;
+      stallParts.prepKnife.userData.basePZ = stallParts.prepKnife.position.z;
+    }
     // 摊位装修的可见部分（deco Lv1-5）：默认全关，由 applyUpgrades 按等级打开
     decoGroup = A.deco();
     decoGroup.traverse(function (o) { if (o.isMesh) o.userData.keep = true; });
@@ -215,11 +346,11 @@
     stallGroup.add(flyBundle);
 
     // 灯
-    var hemi = new T.HemisphereLight(0xa8c8f0, 0xffbe8a, 0.42);
+    var hemi = new T.HemisphereLight(0xa8c8f0, 0xffbe8a, 0.52);
     s.add(hemi);
-    s.add(new T.AmbientLight(0xffd8b8, 0.1));
+    s.add(new T.AmbientLight(0xffd8b8, 0.15));
 
-    var key = new T.DirectionalLight(0xffeecc, 0.78);
+    var key = new T.DirectionalLight(0xffeecc, 0.6);
     key.position.set(9, 14, 8);
     key.castShadow = true;
     keyLights.push(key);
@@ -230,17 +361,22 @@
     key.shadow.camera.top = 14; key.shadow.camera.bottom = -14;
     key.shadow.bias = -0.0012;
     s.add(key);
-    s.add(new T.DirectionalLight(0x8fb6e8, 0.2).translateX(-20));
+    s.add(new T.DirectionalLight(0x8fb6e8, 0.28).translateX(-20));
 
     // 摊位灯 + 灶火 + 招牌光（看得见东西，但不过曝）
     var sg1 = A.glow(0xffb877, 1.7, 0.42);
     sg1.position.set(ST.stallX, 2.42, ST.stallZ + 0.1);
     s.add(sg1);
-    var stallLight = new T.PointLight(0xffc278, 1.35, 11, 1.5);
+    var stallLight = new T.PointLight(0xffc278, 1.0, 11, 1.5);
     stallLight.position.set(ST.stallX - 0.35, 2.25, ST.stallZ + 0.35);
     s.add(stallLight);
+    /* 立绘贴片不吃场景光照，先把“亮区”登记给它：站到摊位灯下的顾客会被调暖、调亮 */
+    if (A.addFigureLight) {
+      A.addFigureLight(ST.stallX - 0.3, ST.stallZ - 1.2, 7.0);
+      A.addFigureLight(ST.stallX + 1.6, ST.stallZ - 3.0, 5.5);
+    }
     // 摊位前侧暖金补光：打亮食客面部立体感与熟铁锅沿反光
-    var deskGlow = new T.PointLight(0xffad52, 1.1, 6.5, 1.7);
+    var deskGlow = new T.PointLight(0xffad52, 0.7, 6.5, 1.7);
     deskGlow.position.set(ST.stallX - 0.45, 1.48, ST.stallZ - 0.35);
     s.add(deskGlow);
     var fireLight = new T.PointLight(0xff7a30, 0, 3.4, 1.8);
@@ -260,6 +396,7 @@
       gl.position.copy(pl.position);
       s.add(gl);
       lampLights.push(pl);
+      if (A.addFigureLight) A.addFigureLight(pl.position.x, pl.position.z, 9.5);
     });
 
     // 蒸汽 / 火花
@@ -299,7 +436,8 @@
 
     // 路人（街上的气氛）
     for (var w2 = 0; w2 < 9; w2++) {
-      var walker = A.person({ h: 1.6 + Math.random() * 0.14 });
+      var wh = 1.6 + Math.random() * 0.14;
+      var walker = A.figure(A.FIG_CUSTOMERS[(Math.random() * A.FIG_CUSTOMERS.length) | 0], wh, {}) || A.person({ h: wh });
       walker.userData.walkSpeed = 1.1 + Math.random() * 0.8;
       walker.userData.mode = 'walk';
       walker.userData.dir = Math.random() < 0.5 ? 1 : -1;
@@ -457,11 +595,13 @@
     // 用 Reinhard 的肩部压高光、保住中调饱和度。
     if (T.ACESFilmicToneMapping) {
       renderer.toneMapping = T.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.18;
+      renderer.toneMappingExposure = 1.02;
     } else renderer.toneMapping = T.NoToneMapping;
     renderer.setClearColor(0xffd9b0, 1);
 
     cam = new T.PerspectiveCamera(55, 1, 0.06, 320);
+    // 追逃时的后视镜：单独一台相机往后看，只在 chase 阶段用剪刀框渲染到右上角
+    mirrorCam = new T.PerspectiveCamera(46, 1.6, 0.06, 120);
     buildHome();
     buildStreet();
 
@@ -565,6 +705,44 @@
     }
   }
 
+  /* 摆摊机位（写进 outP/outL，避免每帧 new 向量）
+     横屏双机位：手上没活时拉远看整条街（夜市的热闹本身就是卖点），菜一下锅就推近俯视——
+     炒菜得看得见锅里的菜，否则看不出自己在干什么。
+     注意：不能在 setPhase('serve') 里只算一次。那道门只在支摊结束时开一次，
+     之后菜下锅/出锅都不会重算，结果永远停在远景（真机表现：锅小、菜只在边缘）。
+     所以 serve/alert 期每帧都调一次，推拉交给 applyPose 的插值做平滑。 */
+  var _serveP = new T.Vector3(), _serveL = new T.Vector3();
+  var _wokRim = new T.Vector3();
+  function serveCamPose(outP, outL) {
+    var wz = ST.stallZ + 0.35;
+    // 竖屏只有一路机位：平视带微仰，锅沿高度看图
+    if (W.portrait) {
+      outP.set(ST.stallX + 1.95, 2.02, wz + 3.05);
+      outL.set(ST.stallX - 0.55, 1.00, wz + 0.25);
+      return;
+    }
+    var dd = null;
+    try { dd = global.Game && global.Game.__D && global.Game.__D(); } catch (e) {}
+    if (dd && dd.prep) {
+      /* 备菜砧板特写：读数全在 3D 食材上（切了几段得看得清），所以单独一道机位。
+         锅边环/菜架不在这道机位的画面里，不会挡。 */
+      outP.set(ST.stallX + 1.10, 1.66, wz + 0.84);
+      outL.set(ST.stallX + 0.52, 1.12, wz + 0.56);
+      return;
+    }
+    if (dd && (dd.dish || (dd.burnT || 0) > 0)) {
+      /* 炒菜近景（1024x470 横屏实测）：锅心落 50%/64%，锅口直径 ≈屏高 29%。
+         机位仍在棚顶下沿之下（高于 2.1 会钻进棚布），用更俯的视线把锅里的菜露出来；
+         注视点压得比锅沿低且更远，锅才落在画面中线偏上，底部按钮压不到锅沿。 */
+      outP.set(ST.stallX + 1.88, 2.10, wz + 1.12);
+      outL.set(ST.stallX - 3.21, 0.63, wz - 1.71);
+      return;
+    }
+    // 空锅：退到中远景正视机位，完整露出顾客全头、上半身、台面和整条夜市
+    outP.set(ST.stallX + 2.30, 2.30, wz + 1.35);
+    outL.set(ST.stallX - 2.30, 1.20, wz - 0.30);
+  }
+
   /* ------------------------------------------------------------------ 场景切换 */
   function setPhase(p) {
     active = p;
@@ -606,25 +784,8 @@
       });
     }
     if (p === 'serve' || p === 'alert') {
-      // 3D 摆摊中远景正视机位：比之前拉远近 1 米，完整露出顾客全头、上半身、铁锅台面和整条湿润暖光 3D 夜市
-      var wz = ST.stallZ + 0.35;
-      // 机位对准「锅沿高度」而不是「人胸高度」：锅落在画面正中偏上，底部动作栏压不到它
-      // 机位关键三点：①相机在棚顶下沿之下（高于 2.1 会钻进棚布，整屏变成一块布色）
-      // ②注视点压到锅沿高度 1.0，锅就落在画面中线偏上 ③拉远到 2.7m，台面边缘完整入画
-      if (W.portrait) setPose(new T.Vector3(ST.stallX + 1.95, 2.02, wz + 3.05), new T.Vector3(ST.stallX - 0.55, 1.00, wz + 0.25), 0.04);
-      // 抬高机位俯视：必须能看见锅里的菜（40° 俯角），否则炒菜看不出在炒什么
-      else {
-        /* 横屏双机位：手上没活时拉远看整条街（夜市的热闹本身就是卖点），
-           菜一下锅就推回俯视近景（炒菜得看得见锅里的菜）。
-           之前只有一个近景，结果横屏 90% 画面是台面木板，玩家看不到“生意”。 */
-        var dd = null;
-        try { dd = global.Game && global.Game.__D && global.Game.__D(); } catch (e) {}
-        if (dd && (dd.dish || (dd.burnT || 0) > 0)) {
-          setPose(new T.Vector3(ST.stallX + 1.15, 2.42, wz + 0.02), new T.Vector3(ST.stallX - 1.05, 0.97, wz), 0.04);
-        } else {
-          setPose(new T.Vector3(ST.stallX + 2.30, 2.30, wz + 1.35), new T.Vector3(ST.stallX - 2.30, 1.20, wz - 0.30), 0.05);
-        }
-      }
+      serveCamPose(_serveP, _serveL);
+      setPose(_serveP, _serveL, 0.04);
     }
     if (p === 'result') {
       // 结算：退到街对面看亮灯的摊位与热闹街景
@@ -636,6 +797,8 @@
     for (var cp = 0; cp < 4; cp++) {
       if (stallParts.canopy.children[cp]) stallParts.canopy.children[cp].visible = !hidePole;
     }
+    // 棚布：摆摊机位就在棚下，条纹棚布会被压成横贯画面上沿的红带
+    if (stallParts.roof) stallParts.roof.visible = !hidePole;
     stallParts.sign.visible = canopyT > 0.02;
   }
 
@@ -683,6 +846,7 @@
       cam.position.copy(camPos);
       cam.quaternion.copy(camQuat);
       if (rig) rig.userData._lean = vx;
+      chaseZNow = z; chaseLaneX = rideX;
     } else if (p === 'chase') {
       var z2 = ST.chaseZ0 + gs.carryDist;
       var targetX2 = laneX(gs.lane);
@@ -695,7 +859,13 @@
       cam.position.copy(camPos);
       cam.quaternion.copy(camQuat);
       if (rig) rig.userData._lean = -vx2;
+      chaseZNow = z2; chaseLaneX = rideX;
     } else {
+      // 摆摊期每帧重算机位：菜下锅/出锅时要自己推拉，不能只在切阶段时算一次
+      if (p === 'serve' || p === 'alert') {
+        serveCamPose(_serveP, _serveL);
+        setPose(_serveP, _serveL, 0.04);
+      }
       applyPose(dt);
     }
 
@@ -708,6 +878,9 @@
 
     // ---------- 街段循环（无限街）
     rollStreet(cam.position.z);
+
+    // ---------- 立绘淡出：贴片走到镜头跟前时不要糊满屏幕
+    if (A.figureFade) A.figureFade(cam);
 
     // ---------- 车头前轮转 + 柔和压弯（仅车把微动，镜头稳如云台）
     if (rig.visible) {
@@ -769,6 +942,147 @@
       );
       flyBundle.rotation.z += dt * 6;
       if (ft >= 1) { flyT = -1; flyBundle.visible = false; wokState.dropT = 0.34; }
+    }
+
+    /* ---------- 备菜台：刀落下 / 处理后弹一下 / 下锅时整堆食材飞进锅 ---------- */
+    if (stallParts.prep && stallParts.prep.visible) {
+      var kf = stallParts.prepKnife;
+      if (kf && kf.visible) {
+        if (prepState.swing >= 0) {
+          prepState.swing += dt / 0.52;
+          var sw = Math.min(1, prepState.swing);
+          var bk = kf.userData;
+          var bx = bk.baseX == null ? kf.position.x : bk.baseX;
+          var by = bk.baseY == null ? kf.position.y : bk.baseY;
+          var bz = bk.basePZ == null ? kf.position.z : bk.basePZ;
+          var bzz = bk.baseZ == null ? kf.rotation.z : bk.baseZ;
+          /* 刀要落在食材正中（用户：“河粉是横着的，你的刀就要在河粉上切，而不是在旁边切”）：
+             整段一个循环：抬起 → 滑到食材上方 → 落刀到板面 → 抬回左边。 */
+          var tx = 0.0, tz = 0.0;                      // 落点 = 砧板中心，食材就摊在这
+          var sm = function (t) { return t * t * (3 - 2 * t); };
+          var kx, ky, kz2, tilt;
+          if (sw < 0.30) {                                  // 抬起 + 滑到食材上方
+            var t1 = sm(sw / 0.30);
+            kx = bx + (tx - bx) * t1; kz2 = bz + (tz - bz) * t1; ky = by + 0.075 * t1; tilt = 0;
+          } else if (sw < 0.44) {                           // 下刀
+            var t2 = sm((sw - 0.30) / 0.14);
+            kx = tx; kz2 = tz; ky = by + 0.075 * (1 - t2) - 0.016 * t2; tilt = 0.16 * t2;
+          } else if (sw < 0.56) {                           // 在食材上压一下：停留，看得见“切到了”
+            kx = tx; kz2 = tz; ky = by - 0.016; tilt = 0.16;
+          } else if (sw < 0.80) {                           // 抬刀 + 退回左边
+            var t3 = sm((sw - 0.56) / 0.24);
+            kx = tx + (bx - tx) * t3; kz2 = tz + (bz - tz) * t3;
+            ky = by - 0.016 + 0.091 * t3; tilt = 0.16 * (1 - t3);
+          } else {
+            var t4 = sm((sw - 0.80) / 0.20);
+            kx = bx; kz2 = bz; ky = by + 0.075 * (1 - t4); tilt = 0;
+          }
+          kf.position.set(kx, ky, kz2);
+          kf.rotation.z = bzz + tilt;
+          if (sw >= 1) { prepState.swing = -1; kf.position.set(bx, by, bz); kf.rotation.z = bzz; }
+        }
+      }
+      if (prepState.nudge >= 0) {                     // 该切还没切：砧板左右抖一下
+        prepState.nudge -= dt;
+        var nd = Math.max(0, prepState.nudge);
+        var shake = Math.sin(nd * 62) * 0.018 * Math.min(1, nd * 5);
+        if (stallParts.prepBoard) stallParts.prepBoard.rotation.z = shake;
+        if (prepState.nudge < 0) { if (stallParts.prepBoard) stallParts.prepBoard.rotation.z = 0; }
+      }
+      if (prepState.hop > 0) {
+        prepState.hop = Math.max(0, prepState.hop - dt);
+        var hp = Math.sin((prepState.hop / 0.16) * Math.PI);
+        if (prepState.act === 'cut') {
+          var pil = stallParts.prepPieces.children;
+          for (var pi2 = 0; pi2 < pil.length; pi2++) pil[pi2].position.y = 0.0125 + hp * 0.018;
+        } else if (prepState.act === 'egg') {
+          /* 搅一下：筷子转半圈 + 整碗轻颤 */
+          stallParts.prepEggCracked.rotation.y = hp * 0.22;
+          stallParts.prepEggLiquid.rotation.y = hp * 0.55;
+          stallParts.prepEgg.position.y = 0.015 + hp * 0.006;
+        } else if (prepState.act === 'rinse') {
+          /* 过水：整束料往水里沉一下 */
+          var rn3 = stallParts.prepRinses && stallParts.prepRinses[prepState.mat];
+          if (rn3) {
+            if (rn3.dry) rn3.dry.position.y = (rn3.dry.userData.baseY || 0) - hp * 0.010;
+            if (rn3.wet) rn3.wet.position.y = (rn3.wet.userData.baseY || 0) - hp * 0.005;
+          }
+        } else if (prepState.mat === 'scallop') {
+          /* 扇贝：整只壳跳一下 */
+          if (stallParts.prepScallop) stallParts.prepScallop.position.y = (stallParts.prepScallop.userData.baseY || 0) + hp * 0.030;
+        } else {
+          /* 鱿鱼：拎起来抖一下 */
+          stallParts.prepSquid.position.y = 0.015 + hp * 0.028;
+          stallParts.prepSquid.rotation.z = hp * 0.18;
+        }
+      }
+      /* 过水：水面在晃、气泡往上跑（泡开时才动；捞起沥水后只剩水珠） */
+      if (prepState.act === 'rinse') {
+        var rin2 = stallParts.prepRinses && stallParts.prepRinses[prepState.mat];
+        if (rin2) {
+          var wetNow = prepState.prog === 1;
+          prepState.rip += dt;
+          if (rin2.water) {
+            rin2.water.visible = wetNow;
+            if (wetNow) {
+              var sw2 = 1 + Math.sin(prepState.rip * 3.1) * 0.022 + Math.sin(prepState.rip * 7.7) * 0.008;
+              rin2.water.scale.set(sw2, 1, sw2);
+              rin2.water.position.y = 0.027 + Math.sin(prepState.rip * 4.3) * 0.0012;
+            } else {
+              rin2.water.scale.set(1, 1, 1);
+            }
+          }
+          if (rin2.bubbles) {
+            rin2.bubbles.visible = wetNow;
+            if (wetNow) {
+              var bl = rin2.bubbles.children;
+              for (var bz = 0; bz < bl.length; bz++) {
+                var bb = bl[bz];
+                bb.userData.ph = (bb.userData.ph + dt * 0.55) % 1;
+                var ph = bb.userData.ph;
+                bb.position.y = 0.011 + ph * 0.015;
+                var bs2 = 0.55 + (1 - ph) * 0.95;
+                bb.scale.set(bs2, bs2, bs2);
+                bb.visible = ph < 0.9;
+              }
+            }
+          }
+          if (rin2.wet && wetNow) rin2.wet.position.y = (rin2.wet.userData.baseY || 0) + Math.sin(prepState.rip * 2.4) * 0.0016;
+        }
+      }
+      /* 扇贝掀壳：0.42s 弹开（带过冲），肉跟着胀回原大小 */
+      if (prepState.shell >= 0 && prepState.shell < 1 && stallParts.prepScallopTop) {
+        prepState.shell = Math.min(1, prepState.shell + dt / 0.42);
+        var st = prepState.shell, e3 = 1 - Math.pow(1 - st, 3);
+        var tp = stallParts.prepScallopTop;
+        tp.position.set(0.140 * e3, 0.062 + (0.018 - 0.062) * e3 + Math.sin(st * Math.PI) * 0.058, -0.070 * e3);
+        tp.rotation.set(0.16 * e3, 0.5 * e3, 2.72 * e3 + Math.sin(st * Math.PI) * 0.26);
+        var mt2 = stallParts.prepScallopMeat;
+        if (mt2) { var ms2 = 0.82 + 0.18 * Math.min(1, st * 1.7); mt2.scale.set(ms2, ms2, ms2); }
+      }
+      if (prepState.fling >= 0) {
+        prepState.fling += dt / 0.36;
+        var fp = Math.min(1, prepState.fling), fu = 1 - fp;
+        var hd = prepHeadGroup();
+        hd.position.x = 2 * fu * fp * (-0.30) + fp * fp * _prepTo.x;
+        hd.position.z = 2 * fu * fp * (-0.20) + fp * fp * _prepTo.z;
+        hd.position.y = Math.sin(fp * Math.PI) * 0.34 + fp * fp * _prepTo.y;
+        hd.rotation.x = fp * 1.1;
+        if (fp >= 1) {
+          prepState.fling = -1;
+          stallParts.prep.visible = false;
+          /* 飞进锅里的那一堆也要收起来：原来只隐藏了备菜台，而切好的“段”
+             不全部挂在 prep 组下，下锅后砧板上会留几条白色小条（商店截图里很明显）。 */
+          eachPrepProp(function (o) { if (o) o.visible = false; });
+          if (stallParts.prepKnife) stallParts.prepKnife.visible = false;
+          if (hd) hd.visible = false;
+          if (prepState.act === 'cut') { hd.position.set(0, 0.012, 0); hd.rotation.set(0, 0, 0); }
+          else if (prepState.act === 'egg') { hd.position.set(0, prepBT_EGG_Y, -0.02); hd.rotation.set(0, 0, 0); }
+          else if (prepState.act === 'rinse') { hd.position.set(0, hd.userData.baseY || 0, 0); hd.rotation.set(0, 0, 0); }
+          else { hd.position.set(0, prepState.mat === 'scallop' ? (hd.userData.baseY || 0) : prepBT_EGG_Y, 0); hd.rotation.set(0, 0, 0); }
+          wokState.dropT = 0.34;
+        }
+      }
     }
     // 台面钞票：落下弹一下，收钱时一把扬走
     cashFrames++; cashLastDt = dt;
@@ -937,6 +1251,8 @@
       var sp = w.userData.walkSpeed;
       w.position.z += w.userData.dir * sp * dt;
       w.rotation.y = w.userData.dir > 0 ? 0 : Math.PI;
+      // 纸片人朝相机，转身靠水平翻转（比只转 rotation.y 有方向感）
+      if (w.userData.figure) w.userData.figure.scale.x = (w.userData.dir > 0 ? 1 : -1) * w.userData.figW;
       if (w.position.z > ST.startZ) w.position.z = -78;
       if (w.position.z < -78) w.position.z = ST.startZ;
       w.userData.walk += dt * 6.5;
@@ -949,7 +1265,15 @@
     });
     if (chaserObj && chaserObj.visible) {
       chaserObj.userData.walk += dt * 9;
-      animateLegs(chaserObj, chaserObj.userData.run ? 1.5 : 0.9);
+      if (chaserObj.userData.isBillboard) {
+        /* 立牌没有人腿：用上下颠 + 左右歪模拟跑动，比一张完全静止的图好很多 */
+        var run = !!chaserObj.userData.run;
+        var ph = chaserObj.userData.walk;
+        chaserObj.position.y = Math.abs(Math.sin(ph * (run ? 1.0 : 0.6))) * (run ? 0.085 : 0.035);
+        chaserObj.rotation.z = Math.sin(ph * 0.6) * (run ? 0.05 : 0.018);
+      } else {
+        animateLegs(chaserObj, chaserObj.userData.run ? 1.5 : 0.9);
+      }
     }
 
     // ---------- 背景摊位的油烟（慢速飘，让街面看着在开火）
@@ -974,6 +1298,58 @@
     var wantExp = (active === 'home' || active === 'pick') ? 0.86 : ((active === 'serve' || active === 'alert') ? 0.94 : 1.08);
     renderer.toneMappingExposure += (wantExp - renderer.toneMappingExposure) * 0.25;
     renderer.render(global.__activeScene || homeScene, cam);
+    drawMirror();
+  }
+
+  /* 追逃后视镜：把同一台场景用后视相机再画一次，用剪刀框限制在右上角那个小窗里。
+     巡检员一直在身后，不照镜子看不到他；代价是多一次 draw call，所以隔帧画。 */
+  function drawMirror() {
+    if (!renderer || !mirrorCam) return;
+    var on = (active === 'chase');
+    if (on !== mirrorOn) {
+      mirrorOn = on;
+      if (on) mirrorEl = ensureMirrorEl();
+      if (mirrorEl) mirrorEl.className = on ? 'on' : '';
+    }
+    if (!on || !mirrorEl) return;
+    var cv = renderer.domElement;
+    var cr = cv.getBoundingClientRect();
+    var mr = mirrorEl.getBoundingClientRect();
+    if (mr.width < 4 || mr.height < 4) return;
+    var vx = mr.left - cr.left;
+    var vy = cr.bottom - mr.bottom;
+    mirrorCam.aspect = mr.width / mr.height;
+    // 镜子里看的不是“身后那条街”（追逃起点就在街尾，往后看是黑的），
+    // 而是直接架一台跟拍机对着巡检员本人：玩家要的就是“他离我多近”。
+    var cx = chaserObj ? chaserObj.position.x : 4.35;
+    var cz = chaserObj ? chaserObj.position.z : chaseZNow - 8;
+    // 巡检员沿人行道跑（x≈4.35），镜头必须留在马路上，否则会钻进街面建筑里
+    var mx = Math.max(0.7, Math.min(1.9, cx - 1.9));
+    mirrorCam.position.set(mx, 1.5, cz + 2.3);
+    mirrorCam.lookAt(cx, 1.05, cz);
+    mirrorCam.updateProjectionMatrix();
+    var ac = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.setScissorTest(true);
+    renderer.setViewport(vx, vy, mr.width, mr.height);
+    renderer.setScissor(vx, vy, mr.width, mr.height);
+    renderer.clear(true, true, false);
+    // 主相机上挂的车头模型不跟着进后视镜，否则小窗里会多一截车把
+    if (rig) rig.visible = false;
+    renderer.render(global.__activeScene || streetScene, mirrorCam);
+    if (rig) rig.visible = true;
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, cv.clientWidth, cv.clientHeight);
+    renderer.autoClear = ac;
+  }
+
+  function ensureMirrorEl() {
+    if (mirrorEl && mirrorEl.parentNode) return mirrorEl;
+    var d = document.createElement('div');
+    d.id = 'mirror';
+    d.innerHTML = '<i>后视镜</i>';
+    document.body.appendChild(d);
+    return d;
   }
 
   function updatePerson(p, dt) {
@@ -1002,13 +1378,39 @@
       u.walk += dt * 2;
       animateLegs(p, 0.06);
     }
+    // 立绘不能靠骨骼动，就靠极小幅的面片起伏让人看着在呼吸（walk 可能是 NaN，先兜底）
+    if (u.figure) {
+      var wk = isFinite(u.walk) ? u.walk : 0;
+      u.figure.position.y = (u.h || 1.66) * 0.5 + Math.sin(wk * 1.5) * 0.009;
+    }
   }
 
-  /* 顾客模型 + 两个身份标识（默认都藏着，setCustomerKind 翻牌） */
+  /* 顾客模型 + 两个身份标识（默认都藏着，setCustomerKind 翻牌）
+     * 主表现走立绘纸片人（A.figure），拿不到立绘时退回方块人 */
+  function figIdFor(look) {
+    var pool = A.FIG_CUSTOMERS;
+    if (!look) return pool[(Math.random() * pool.length) | 0];
+    // 旧存档只有颜色/脸号，没有立绘 id：用长相字段做种子，重建时永远是同一个人
+    var seed = ((look.shirt || 0) * 31 + (look.pants || 0) * 7 + ((look.face || 0) * 13) + Math.round((look.h || 1.6) * 100)) | 0;
+    return pool[Math.abs(seed) % pool.length];
+  }
+  /* 排队的人不要撞脸：优先挑当下没人在用的立绘 */
+  function pickFreeFig() {
+    var used = {};
+    customers.forEach(function (c) {
+      if (c && c.visible && c.userData && c.userData.fig) used[c.userData.fig] = 1;
+    });
+    var free = A.FIG_CUSTOMERS.filter(function (f) { return !used[f]; });
+    var pool = free.length ? free : A.FIG_CUSTOMERS;
+    return pool[(Math.random() * pool.length) | 0];
+  }
   function buildCustomer(look) {
     var h = (look && look.h) || 1.66;
-    var p = A.person(look || { h: h });
-    var y = h + 0.24;
+    var figId = (look && look.fig) || figIdFor(look);
+    var p = A.figure(figId, h, {}) || A.person(look || { h: h });
+    // 立绘的头顶就是面片顶（画框上方只有留白），标识贴紧一点；方块人多留空隙
+    var gap = (p.userData && p.userData.figure) ? 0.02 : 0.10;
+    var y = (p.userData && p.userData.topY ? p.userData.topY : h + 0.02) + gap;
     ['regular', 'picky'].forEach(function (kd) {
       var m = A.headMark(kd);
       m.position.y = y;
@@ -1216,6 +1618,8 @@
     },
     cam: function () { return cam; },
     scene: function () { return streetScene; },
+    /* 仅调试：把摆摊部件表吐出来，方便脚本查“多出来的物件” */
+    stallPartsForDebug: function () { return stallParts; },
 
     // ---- 摊位 / 锅
     setCanopy: function (up) { canopyT = up ? canopyT : 0; },
@@ -1315,13 +1719,15 @@
       (stallParts.wokMesh || stallParts.wok).getWorldPosition(v);
       var p = v.clone().project(cam);
       // 顺带把锅口半径的屏幕投影一起算出来：HTML 环要贴着锅沿，不能写死像素
+      // 偏移量必须沿「相机右方」量。原来固定沿世界 +X / +Z 偏移，而摆摊机位几乎是沿 -X 看的，
+      // 那个偏移方向正好和视线平行，投影下来只剩几 px，环就被画到了锅里面。
       var r = 0;
       try {
-        var rim = v.clone().add(new T.Vector3(typeof WOK_R !== 'undefined' ? WOK_R : 0.40, 0, 0)).project(cam);
-        var rim2 = v.clone().add(new T.Vector3(0, 0, typeof WOK_R !== 'undefined' ? WOK_R : 0.40)).project(cam);
-        var dx = Math.abs(rim.x - p.x) * 0.5 * (window.innerWidth || 780);
-        var dy = Math.abs(rim2.y - p.y) * 0.5 * (window.innerHeight || 360);
-        r = Math.max(dx, dy * 1.5);
+        _wokRim.set(1, 0, 0).applyQuaternion(cam.quaternion);
+        var rim = v.clone().addScaledVector(_wokRim, typeof WOK_R !== 'undefined' ? WOK_R : 0.40).project(cam);
+        var vw = window.innerWidth || 780;
+        r = Math.abs(rim.x - p.x) * 0.5 * vw;
+        if (!(r > 1)) r = 0;          // 退化机位（正俯视）交回调用方的默认值
       } catch (e) {}
       return { x: (p.x + 1) / 2, y: (1 - p.y) / 2, r: r };
     },
@@ -1338,7 +1744,95 @@
       }
     },
     setFire: function (on) { wokState.fireOn = on; },
-    /* 抓菜：从菜架位置沿弧线飞进锅，落锅时交给下锅动画 */
+
+    /* ---------------- 备菜台：低多边形 + 贴图的食材 ----------------
+       act 决定台上摆什么、一台动一下是什么：
+         cut  — 豆角类：切一刀＝2→4→8 段
+         egg  — 打蛋（烤冷面）：点一下磕蛋、再点打散，两下到位
+         peel — 鱿鱼/扇贝：点一下就拎起来、撕膜，本来就是“不用处理”的菜
+       没有任何「时机/绿区」判定，只是进度与规格。 */
+    prepShow: function (mat, act, prog) {
+      if (!stallParts.prep) return;
+      prepState.mat = mat || '';
+      prepState.act = act || 'cut';
+      prepState.fling = -1; prepState.swing = -1; prepState.hop = 0; prepState.shell = -1; prepState.rip = 0;
+      stallParts.prepPieces.position.set(0, 0.012, 0);
+      stallParts.prepPieces.rotation.set(0, 0, 0);
+      eachPrepProp(function (o) { if (o) o.visible = false; });
+      stallParts.prepKnife.visible = (prepState.act === 'cut');    // 只切菜的菜才摆刀
+      if (prepState.act === 'cut') {
+        var cs = stallParts.prepCuts && stallParts.prepCuts[mat];
+        if (cs) cs.visible = true;
+        else stallParts.prepPieces.visible = true;               // 豆角还是随机游走排段
+      } else if (prepState.act === 'egg') {
+        stallParts.prepEgg.visible = true;
+      } else if (prepState.act === 'rinse') {
+        var rin = stallParts.prepRinses && stallParts.prepRinses[mat];
+        if (rin) rin.root.visible = true;
+      } else if (mat === 'scallop' && stallParts.prepScallop) {
+        stallParts.prepScallop.visible = true;
+      } else {
+        stallParts.prepSquid.visible = true;
+      }
+      stallParts.prep.visible = true;
+      applyPrepLook(prog);
+    },
+    prepSetCount: function (prog, swing) {
+      if (!stallParts.prep) return;
+      applyPrepLook(prog);
+      if (swing) prepState.swing = 0;
+      prepState.hop = 0.16;
+    },
+    prepFling: function () { prepState.fling = 0; },
+    /* 没处理就点下锅：砧板抖一下（配合 UI.float 的文字提示，让玩家知道该动哪里） */
+    prepNudge: function () { prepState.nudge = 0.34; },
+    /* 砧板在屏幕上的归一化位置（气泡 UI 跟着板子走） */
+    /* 砧板在屏幕上的位置（气泡 UI 跟着板子走）：取板子四角投影里最低的那个点，
+       气泡就贴在板子近边，不压住刚切好的段 */
+    prepScreen: function () {
+      if (!stallParts.prepBoard || !stallParts.prep.visible || !cam) return null;
+      var v = new T.Vector3(), best = null;
+      for (var i = 0; i < 4; i++) {
+        v.set(i % 2 ? 0.112 : -0.112, 0.024, i < 2 ? 0.18 : -0.18);
+        stallParts.prep.localToWorld(v);
+        v.project(cam);
+        if (v.z > 1) continue;
+        var px = (v.x + 1) / 2, py = (1 - v.y) / 2;
+        if (!best || py > best.y) best = { x: px, y: py };
+      }
+      return best;
+    },
+    /* 点砧板 = 处理一下：射线打中板子算；没打中也给一圈容差（
+       玩家实际对着板上/上方的菜和刀戳，板子本身在手机上只有几十像素） */
+    prepHit: function (cx, cy) {
+      if (!stallParts.prepBoard || !stallParts.prep.visible || !cam || !canvas) return false;
+      var r = canvas.getBoundingClientRect();
+      _ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+      _ray.setFromCamera(_ndc, cam);
+      if (_ray.intersectObject(stallParts.prepBoard, false).length > 0) return true;
+      /* 容差：板子四角投影的包围盒再外撑一圈，点菜面/点刀也算 */
+      var v = new T.Vector3(), minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+      for (var i = 0; i < 4; i++) {
+        v.set(i % 2 ? 0.112 : -0.112, 0.024, i < 2 ? 0.18 : -0.18);
+        stallParts.prep.localToWorld(v);
+        v.project(cam);
+        if (v.z > 1) return false;
+        var sx = r.left + (v.x + 1) / 2 * r.width, sy = r.top + (1 - v.y) / 2 * r.height;
+        if (sx < minX) minX = sx; if (sx > maxX) maxX = sx;
+        if (sy < minY) minY = sy; if (sy > maxY) maxY = sy;
+      }
+      var pad = 20;
+      return cx >= minX - pad && cx <= maxX + pad && cy >= minY - pad * 1.9 && cy <= maxY + pad * 0.5;
+    },
+    prepHide: function () {
+      if (!stallParts.prep) return;
+      stallParts.prep.visible = false;
+      /* 下锅后刀/料/段子要一起收：原来只隐藏 prep 组，切好的“段”会留在台面上
+         变成一排孤零零的小圆片（商店截图里看得很明显）。 */
+      eachPrepProp(function (o) { if (o) o.visible = false; });
+      if (stallParts.prepKnife) stallParts.prepKnife.visible = false;
+      prepState.fling = -1; prepState.swing = -1;
+    },
     takeFood: function (colorHex) {
       if (!flyBundle) return;
       if (flyBundle.children.length) {
@@ -1483,6 +1977,8 @@
         customers[slot] = c = n;
       } else {
         c.position.z = fromZ;
+        // 新客换一张立绘：同一块立牌换图，不重建节点（优先挑没人在用的）
+        if (c.userData && c.userData.figure) A.setFigure(c, pickFreeFig());
       }
       c.visible = true;
       c.position.set(ST.queueX - 0.3, ST.walkY, fromZ);
@@ -1497,6 +1993,11 @@
       if (b) b.visible = false;
     },
     customerSlot: function (i) { return customers[i]; },
+    // 顾客用的立绘 id（决定用哪套真人音色）
+    figOf: function (slot) {
+      var c = customers[slot];
+      return (c && c.userData) ? (c.userData.fig || null) : null;
+    },
     // slots：队列顺序下每个人的物理槽位，例如 [2,0] 表示第 2 号槽的人排在第 1 位
     moveQueue: function (slots) {
       if (!slots) return;
@@ -1510,6 +2011,17 @@
 
     // ---- 巡检（沿 +Z 走过来或追逐时朝向 +Z = rotation.y: 0，彻底修复横着走）
     chaserOn: function (on) { chaserObj.visible = !!on; },
+    // 调试：后视镜到底画在哪儿、相机摆在哪
+    mirrorDbg: function () {
+      if (!mirrorCam || !mirrorEl) return { on: mirrorOn, el: !!mirrorEl };
+      var mr = mirrorEl.getBoundingClientRect();
+      return {
+        on: mirrorOn, z: +chaseZNow.toFixed(2), laneX: +chaseLaneX.toFixed(2),
+        pos: [+mirrorCam.position.x.toFixed(2), +mirrorCam.position.y.toFixed(2), +mirrorCam.position.z.toFixed(2)],
+        rect: [+mr.left.toFixed(0), +mr.top.toFixed(0), +mr.width.toFixed(0), +mr.height.toFixed(0)],
+        ch: chaserObj ? { vis: chaserObj.visible, pos: [+chaserObj.position.x.toFixed(2), +chaserObj.position.y.toFixed(2), +chaserObj.position.z.toFixed(2)], ry: +chaserObj.rotation.y.toFixed(2), kids: chaserObj.children.length } : null,
+      };
+    },
     chaserPlace: function (z, run, lookRot) {
       if (!chaserObj) return;
       chaserObj.position.set(4.35, 0, z);

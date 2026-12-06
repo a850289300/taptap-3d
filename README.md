@@ -46,3 +46,36 @@ RELEASE-GATE.md         发布闸门（硬规则）
 10. **广告位仍未在新 app 下申请**（代码里旧的是 1054323，属已删除的 1073718）→ 广告入口按 `unconfigured` 自动隐藏，属预期行为
 
 > 术语：旧版「城管」统一改「巡检员」，降低审核风险。
+
+## 立绘纸片人（顾客 / 街上摊主）
+
+人物不再是方块人，而是 AI 画好的整身立绘做成**始终朝相机的面片**（billboard）：远近都用同一张图，转方向靠换图不靠转模型。
+
+管线（改图必跑全部三步）：
+
+```
+tieguo/assets/characters/_raw/<id>.png   原图（透明背景，1000+ 像素高）
+      ↓ node tools/bake-figures.js      裁到内容框 → 统一 448×640 画框（脚底贴底边）→ 降饱和 + 描形色阶 → 索引色 PNG
+      ↓                                 写 tieguo/assets/characters/<id>.png + tieguo/src/figures.js（base64，单文件构建才对）
+      ↓ node tools/build.js              产物 .run/local/index.html
+```
+
+**画风参数**（`tools/style.js`，不传=原样输出）：跟方块场景割裂感主要来自“立绘太细腻”——
+
+| 参数 | 作用 | 当前默认 |
+|---|---|---|
+| `colors=` | 索引色调色板大小，越小色块越粗 | `64` |
+| `desat=` | 向亮度方向降饱和，贴近场景灰调 | `0.18` |
+| `rim=` / `rimMix=` | 沿剪影内侧描深棕内轮廓线（宽度 / 强度） | `2` / `0.45` |
+| `post=` | 每通道压色阶（更“色块”，但衣服渐变上会出噪斑） | `0` |
+
+例：`node tools/bake-figures.js colors=44 post=7 desat=0.22 rim=2 rimMix=0.5`（更狠、更平面，代价是衣料上有斑驳）。
+
+- 现有 id：`vendor_front` / `vendor_side_cook`（摊主正·侧）、`customer_a_young_woman` / `customer_b_middle_man` / `customer_c_student` / `customer_d_worker` / `customer_e_elderly_woman`
+- 代码入口（`src/art.js`）：`A.figure(id, 身高, opt)` 造立牌（含脚下软影）、`A.setFigure(node, id)` 换图不换节点、`A.FIG_CUSTOMERS` / `FIG_MALE` / `FIG_FEMALE` 分池
+- 面片高度 = 人物身高（1.6–1.78m），宽度 = 高度 × `FIGURE_FRAME.w / h`；夜里统一乘 `FIG_TINT` 压暗，免得比场景亮一档
+- 回头客把立绘 id 存进 look（`regulars[].fig`），旧存档没有该字段的用长相字段做种子取图，永远同一张脸
+- 验收：`node tools/serve.js` + `node tools/figure-shot.mjs <tag>` → `.run/figure/<tag>-{serve,crowd,street,ride}.png`
+- **背景路人可以更狠**：远景人物看不出细节，可以单独用 `colors=40 post=7` 的粗色块版（要两套就烘到两个目录各存一份 `figures.js`）
+- 仍是方块人：坐着吃的食客、巡检员（要坐姿/制服立绘才能替）
+

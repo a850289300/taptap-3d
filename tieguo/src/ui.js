@@ -11,6 +11,9 @@
   ];
   var el = {};
   var lastWant = null, lastPhase = '', picking = false, lastSvcSig = '';
+  /* 菜架重画：定义在后面的 mount 里，showPhase 也要能叫（以前只启动画一次，
+     导致第 2 天解锁的菜永远不上架）。声明提到 IIFE 顶部，两处共享同一个函数。 */
+  var paintShelf = null;
 
   function fmt(n) { return G.fmt(n); }
 
@@ -26,6 +29,220 @@
     n = Math.round(n);
     if (n >= 10000) return '¥' + (n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '') + '万';
     return '¥' + n;
+  }
+
+  /* ---------------------------------------------------------------- 备菜台
+     下锅前两步：从六格里挑出主料 → 砧板切三刀（指针来回走，踩绿区算利落）。
+     状态全在 game.js（D.prep），这里只负责画和把点击转成调用：
+     判定真伪、奖励大小都在 game，UI 不作主。
+     主料小图用内联 SVG 平涂（不用 emoji）：画风 A 是色块 + 哑光，
+     彩色 emoji 贴上去会像贴了一个平台图标。 */
+  var prepKey = '', prepBusy = 0;
+
+  function matIco(k) {
+    var m = (G.MATS && G.MATS[k]) || { c1: '#dcd4c4', c2: '#a99f8e' };
+    var a = m.c1, b = m.c2;
+    var s = '<svg viewBox="0 0 32 32" aria-hidden="true">';
+    if (k === 'rice') {
+      s += '<path d="M5 15h22c0 6.6-4.9 11-11 11S5 21.6 5 15z" fill="' + a + '"/>' +
+        '<path d="M5 15h22c0 2.1-1 3.5-2.7 4.3H7.7C6 18.5 5 17.1 5 15z" fill="' + b + '"/>' +
+        '<circle cx="10" cy="12.4" r="1.6" fill="' + b + '"/><circle cx="16" cy="11" r="1.9" fill="' + a + '"/>' +
+        '<circle cx="22" cy="12.4" r="1.5" fill="' + b + '"/>';
+    } else if (k === 'coldnoodle') {
+      s += '<rect x="5" y="8" width="22" height="17" rx="3" fill="' + a + '"/>' +
+        '<rect x="5" y="8" width="22" height="5" rx="2.5" fill="' + b + '"/>' +
+        '<rect x="9" y="17" width="14" height="2" rx="1" fill="' + b + '" opacity=".45"/>';
+    } else if (k === 'noodle') {
+      s += '<path d="M4 21c4-7 8-5 12-9s8 0 12-4" stroke="' + a + '" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+        '<path d="M4 21c4-7 8-5 12-9s8 0 12-4" stroke="' + b + '" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".5"/>';
+    } else if (k === 'chowmein') {
+      for (var i1 = 0; i1 < 4; i1++) {
+        s += '<path d="M5 ' + (11 + i1 * 3.6) + 'q6 -3.2 11 0t11 0" stroke="' + (i1 % 2 ? b : a) +
+          '" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+      }
+    } else if (k === 'stinky') {
+      s += '<rect x="6" y="9" width="9" height="9" rx="2" fill="' + a + '"/>' +
+        '<rect x="17" y="9" width="9" height="9" rx="2" fill="' + b + '"/>' +
+        '<rect x="11" y="19" width="9" height="8" rx="2" fill="' + b + '"/>';
+    } else if (k === 'bean') {
+      s += '<path d="M9 27C6 19 10 9 16 6" stroke="' + a + '" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+        '<path d="M18 27c2-8 6-14 9-17" stroke="' + b + '" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+        '<circle cx="12" cy="16" r="1.3" fill="' + b + '"/><circle cx="22" cy="17" r="1.3" fill="' + a + '"/>';
+    } else if (k === 'hotsour') {
+      for (var i2 = 0; i2 < 5; i2++) {
+        s += '<path d="M' + (9 + i2) + ' 6v21" stroke="' + (i2 % 2 ? b : a) + '" stroke-width="1.7" stroke-linecap="round"/>';
+      }
+      s += '<rect x="7.5" y="4" width="12" height="3" rx="1.5" fill="' + b + '"/>';
+    } else if (k === 'squid') {
+      s += '<path d="M10 6h12l-2 11a4 4 0 0 1-8 0z" fill="' + a + '"/>' +
+        '<path d="M11.5 19q1.5 4 3.5 3t3.5 3" stroke="' + b + '" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+        '<path d="M20.5 19q1 4 3.5 4" stroke="' + b + '" stroke-width="2.2" fill="none" stroke-linecap="round"/>';
+    } else if (k === 'tofu') {
+      s += '<path d="M5 12l11-5 11 5v9l-11 5-11-5z" fill="' + a + '"/>' +
+        '<path d="M5 12l11 5 11-5" stroke="' + b + '" stroke-width="1.6" fill="none"/>' +
+        '<path d="M16 17v9" stroke="' + b + '" stroke-width="1.6"/>';
+    } else if (k === 'chicken') {
+      s += '<circle cx="20" cy="12" r="7" fill="' + a + '"/>' +
+        '<path d="M15 17l-8 9" stroke="' + a + '" stroke-width="5" stroke-linecap="round"/>' +
+        '<circle cx="7.5" cy="25.5" r="3.2" fill="' + b + '"/>';
+    } else if (k === 'scallop') {
+      s += '<path d="M16 27C8 24 5 16 8 8l8 6 8-6c3 8 0 16-8 19z" fill="' + a + '"/>' +
+        '<path d="M16 26V14M11.5 24l3-9M20.5 24l-3-9" stroke="' + b + '" stroke-width="1.3" opacity=".65"/>';
+    } else if (k === 'beef') {
+      s += '<path d="M6 9h13a5 5 0 0 1 0 10H6z" fill="' + a + '"/>' +
+        '<path d="M9 20h13a4 4 0 0 1 0 8H9z" fill="' + b + '"/>';
+    } else {
+      s += '<circle cx="16" cy="16" r="10" fill="' + a + '"/>';
+    }
+    return s + '</svg>';
+  }
+
+  /* 备菜气泡：贴在砧板下方（不压食材），尾巴尖朝上指着板子 */
+  function prepAnchor() {
+    var p = (global.World && World.prepScreen) ? World.prepScreen() : null;
+    var el = $('prepBub');
+    if (!el) return;
+    if (!p) { el.style.left = '50%'; el.style.top = '62%'; return; }
+    el.style.left = Math.max(20, Math.min(80, p.x * 100)) + '%';
+    el.style.top = Math.max(30, Math.min(88, p.y * 100)) + '%';
+  }
+
+  function paintPrep(st) {
+    var pick = $('pbPick'), cut = $('pbCut');
+    if (!pick || !cut) return;
+    $('pbDish').textContent = st.dish.name;
+    if (st.step === 'pick') {
+      cut.classList.add('hide');
+      pick.classList.remove('hide');
+      var tip = $('pbTip'), grid = $('pbGrid');
+      var sayHint = st.miss >= 2;
+      if (tip) {
+        tip.textContent = sayHint ? ('要「' + st.matName + '」') : '挑主料';
+        tip.style.color = sayHint ? '#ffd24a' : '';
+      }
+      grid.innerHTML = '';
+      var hintMe = sayHint ? st.mat : '';   // 错两次就直接指路，不让新手在食材盘里卡住
+      st.pool.forEach(function (k) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pb-mat' + (k === hintMe ? ' hint' : '');
+        b.setAttribute('data-mat', k);
+        var col = (G.MATS[k] && G.MATS[k].c1) || '#dcd4c4';
+        b.style.background = col + '22';     // 用主料本色做低透底，一眼分开
+        b.innerHTML = matIco(k) + '<span>' + ((G.MATS[k] && G.MATS[k].name) || k) + '</span>';
+        grid.appendChild(b);
+      });
+    } else {
+      pick.classList.add('hide');
+      cut.classList.remove('hide');
+      var prog = st.prog || 0, spec = st.spec || 4, max = st.max || 8, act = st.act || 'cut';
+      /* 进度用点表示：亮的=已做到，金圈那颗是这单的规格位（cut 是段，egg/peel 是动作几下） */
+      var dots = '';
+      for (var i = 0; i < max; i++) {
+        dots += '<i class="pb-dot' + (i < prog ? ' on' : '') + (i === spec - 1 ? ' spec' : '') + '"></i>';
+      }
+      $('pbDots').innerHTML = dots;
+      var okBtn = $('btnPrepOk');
+      okBtn.textContent = prog >= spec ? '下锅 ✓' : '下锅';
+      var hint = $('pbHint');
+      if (hint) {
+        /* 提示语跟着「这道菜的真实做法」走：切段/切块/切丁/切条、磕蛋/打散、过水/沥水、抹膜/开壳 */
+        var tp = st.tap;
+        var word = (tp && tp.length) ? tp[Math.min(prog, tp.length - 1)] : '切';
+        if (prog < spec) {
+          hint.textContent = '点板子：' + word;
+        } else if (act === 'cut' && prog < (st.max || 8)) {
+          /* 切类过了规格还能继续切碎（只影响评分），得说一声，不然玩家以为按钮死了 */
+          hint.textContent = '已合规格 · 还能切碎';
+        } else {
+          hint.textContent = '已到位 · 下锅';
+        }
+      }
+    }
+  }
+
+  function prepWatch() {
+    var st = (G.prepState && G.prepState()) || null;
+    var el = $('prepBub');
+    if (!el) return;
+    if (!st) {
+      if (prepKey) { el.classList.add('hide'); prepKey = ''; }
+    } else {
+      el.classList.remove('hide');
+      prepAnchor();
+      var k = st.dish.id + '|' + st.step + '|' + st.act + '|' + st.prog + '|' + st.miss;
+      if (k !== prepKey) { prepKey = k; paintPrep(st); }
+    }
+    requestAnimationFrame(prepWatch);
+  }
+
+  function chopOnce() {
+    var st = G.prepState && G.prepState();
+    var act = st && st.act || 'cut';
+    var j = G.prepCut();
+    /* 每一下都要能“看见结果”：切类报段数（切成 4 段 / 正合规格 4 段），
+       蛋/过水/收拾报阶段词，不然刀落下去只有 3D 在变，手指反馈是空的 */
+    var st2 = (G.prepState && G.prepState()) || st;
+    var n2 = st2 ? st2.prog : 0, sp2 = st2 ? st2.spec : 0;
+    if (j === 'spec') {
+      float(act === 'cut' ? ('正合规格 · ' + n2 + ' 段')
+        : (act === 'egg' ? '蛋液打好了' : (act === 'rinse' ? '过好水了' : '收拾干净了')), '#8cf59a', 0.5, 0.44);
+    } else if (j === 'max') {
+      float(act === 'cut' ? ('切到头了 · ' + n2 + ' 段') : '已经到位了', '#ffc07a', 0.5, 0.44);
+    } else if (j === 'near' && act === 'cut') {
+      float('切成 ' + n2 + ' 段' + (n2 > sp2 ? ' · 有点碎' : ' · 再切一刀'), '#ffdf9a', 0.5, 0.44);
+    } else if (j === 'near' && act === 'egg') {
+      float('磕开了 · 再打散', '#ffdf9a', 0.5, 0.44);
+    } else if (j === 'near' && act === 'rinse') {
+      float('泡开了 · 再沥水', '#ffdf9a', 0.5, 0.44);
+    } else if (j === 'cut' || j === 'near') {
+      float('切成 ' + n2 + ' 段', '#ffe6bd', 0.5, 0.44);
+    } else if (j === 'off' && act === 'cut') {
+      float('切成 ' + n2 + ' 段', '#ffe6bd', 0.5, 0.44);
+    }
+    return j;
+  }
+
+  function bindPrep() {
+    var grid = $('pbGrid');
+    if (!grid) return;
+    /* 点砧板 = 处理一下（不用再找按钮）。只认 3D 画布上的点击，气泡/其他按钮不算。
+       抹膜/开壳也是点：全作品的备菜手势统一是“点一下”，不单独给某一道菜加精细操作。 */
+    document.addEventListener('pointerdown', function (e) {
+      var pst = G.prepState && G.prepState();
+      if (!pst || pst.step !== 'work') return;
+      var t = e.target;
+      if (t && t.closest && (t.closest('#prepBub') || t.closest('button') || t.closest('.screen'))) return;
+      if (!global.World || !World.prepHit || !World.prepHit(e.clientX, e.clientY)) return;
+      if (prepBusy) return;
+      prepBusy = 1; setTimeout(function () { prepBusy = 0; }, 45);   // 45ms:够挡手抖双击，不挡连点
+      chopOnce();
+    }, true);
+    grid.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.pb-mat') : null;
+      if (!b) return;
+      var k = b.getAttribute('data-mat');
+      var ok = G.prepPick(k);
+      if (!ok) {
+        b.classList.remove('bad');
+        void b.offsetWidth;
+        b.classList.add('bad');
+        float('这单不是' + ((G.MATS[k] && G.MATS[k].name) || ''), '#ffc07a', 0.5, 0.5);
+        try { SFX.sfx('tossMiss'); } catch (e2) {}
+      }
+    });
+    var chop = $('btnChop');
+    if (chop) chop.addEventListener('click', function () {
+      if (prepBusy) return;
+      prepBusy = 1; setTimeout(function () { prepBusy = 0; }, 70);
+      chopOnce();
+    });
+    var okBtn = $('btnPrepOk');
+    if (okBtn) okBtn.addEventListener('click', function () { G.prepFinish(); });
+    var x1 = $('prepX'), x2 = $('prepX2');
+    if (x1) x1.addEventListener('click', function () { G.prepCancel(); });
+    if (x2) x2.addEventListener('click', function () { G.prepCancel(); });
+    requestAnimationFrame(prepWatch);
   }
 
   /* ---------------------------------------------------------------- 飘字 / 金币 */
@@ -97,6 +314,7 @@
     bills(6, total);
     float('+' + wx(total) + ' 收进兜里', '#ffd86b', 0.5, 0.42);
     try { SFX.sfx('cashier', total); } catch (e) {}
+    /* 摊主配音全关：到账播报也去掉（用户要“店主人声全不要”，保留现金音效与飘字） */
     try { if (G && G.haptic) G.haptic(12); } catch (e) {}
   }
   /* 钞票飞进兜里（不是铜钱：一单几十上百，扯铜钱不搭） */
@@ -314,6 +532,22 @@
       box.appendChild(c);
       (function (node) { setTimeout(function () { node.remove(); }, 900); })(c);
     }
+  }
+
+  /* 画面提示开关：关掉 → body.bub-clean，备菜气泡只剩食材图标和两颗按钮，
+     不写标题/段数/说明；排队小气泡也一起隐掉，把画面还给饭菜 */
+  function applyBub(v) {
+    var on = v === undefined ? ((global.Game && global.Game.bub) ? global.Game.bub() : 1) : (v ? 1 : 0);
+    if (global.document && document.body) document.body.classList.toggle('bub-clean', !on);
+    var b = $('bubBtn');
+    if (b) { b.textContent = on ? '开' : '关'; b.dataset.bub = on ? '1' : '0'; }
+  }
+  function toggleBub() {
+    var cur = (global.Game && global.Game.bub) ? global.Game.bub() : 1;
+    var next = cur ? 0 : 1;
+    if (global.Game && global.Game.setBub) global.Game.setBub(next);
+    applyBub(next);
+    float(next ? '画面提示 开' : '画面提示 关', '#ffe0a8', 0.5, 0.42);
   }
 
   /* ---------------------------------------------------------------- 家 */
@@ -799,128 +1033,227 @@
 
 
 
-  /* ---- 第一天教程 ----
-     每步：text 文案；sel 要高亮的元素（可空）；done(S, D) 判定何时进入下一步。
-     判定只看状态，不看点击，所以玩家提前点掉也不会错位。 */
+  /* ---- 第一天教程（一步一个动作，高亮跟着状态走）----
+     改版原则（2026-12，真机反馈驱动）：
+     1) 一步只教一个动作，做完立刻进下一步。以前把「下锅/撒辣/颠锅/出锅」并成 1~2 步，
+        玩家点完了高亮还钉在原处，看起来就是“教程坏了”。
+     2) 高亮必须等于“现在真能做的那件事”：selFn 每一帧按当日状态重算 ——
+        客人写「不辣」就绝不指辣椒；能出锅了高亮继续留在同一个已经变成「✅ 出锅」的键上。
+     3) 绝不指 DOM 里不存在的元素。出锅按钮就是 #btnToss（熟了它自己换成「出锅」字样），
+        旧版这里指 #btnPlate —— 那个 id 在页面上根本没有，高亮在“该出锅”那一刻直接消失。
+     4) 完整顺序（新手能一口气走完）：
+        出摊 → 选地点 → 骑车加速 → 看单下锅 → 撒辣 → 颠锅 8 下 → 出锅 → 收钱 →
+        巡检收摊逃跑 → 结算回家 → 回屋升级。
+        第一晚不做“再卖 N 单”的磨时间环节：收完第一单的钱就直接吹哨去学收摊。 */
+  function tutFront(D) { return (D && D.queue && D.queue[0]) || null; }
+  function tutWantChili(D) { var f = tutFront(D); return f && f.want ? (f.want.chili || 0) : 0; }
   var TUT = [
-    /* 教程从 11 步砍到 8 步：旧版选夜市 / 翻炒 / 出锅 / 辣度 / 多撑几单 / 逃跑 各占一步，
-       新手要在弹窗里读完 6 句话才能开始做生意。现在主干只保留「不做就会失败」的动作：
-       选夜市并入第一步（pick 屏本身就把人流/巡检写在大卡片上）、
-       翻炒与出锅合并、辣度与巡检合并、收摊与逃跑合并。
-       第 8 步（回屋升级）是后来补的，它不在开场：只在第一晚结算回屋后才出现，
-       因为“钱不花 = 白攒”是唯一一个不做就慢性失败的系统。
-       其余（收钱 / 糊味代价 / 连击小费）走 tipOnce 一次性提示，不占开场阅读量。 */
-    { text: '点「出发摆摊」，今晚的目标是攒到一百万', scr: ['scHome', 'scPick'],
-      sel: '#btnGo', lock: true, done: function () { return tutScreen() !== 'scHome'; } },
-    { text: '按住屏幕蹬车，左右切道躲开逆行的车', scr: ['scRide'],
-      // 骑车这一屏的关键可点东西就是「按住加速」，也要高亮出来；但不能 lock（需要按住）
+    /* 1 出摊 */
+    { text: '点「出发摆摊」：今晚把第一锅开起来', scr: ['scHome'],
+      sel: '#btnGo', lock: true,
+      done: function () { return tutScreen() !== 'scHome'; } },
+
+    /* 2 选地点：指第一张卡（老街巷口，巡检最松） */
+    { text: '就摆「老街巷口」—— 巡查最松。点这一张就出门', scr: ['scPick'],
+      sel: '#pickCards .card', lock: true,
+      done: function () { return tutScreen() !== 'scPick'; } },
+
+    /* 3 骑车：按住加速（按住类操作不能锁屏） */
+    { text: '按住「⚡ 按住加速」蹬车，左右滑着切道', scr: ['scRide'],
       sel: '#btnBoost', place: 'top',
-      done: function () { return tutScreen() === 'scServe'; } },
-    { text: '点一道菜下锅：炒饭最简单，鱿鱼最贵', scr: ['scServe'],
-      sel: '#shelf', lock: true, done: function (S, D) { return !!(D && D.dish); } },
-    { text: '点「颠锅」翻炒，熟度进绿区就点「出锅」上桌', scr: ['scServe'],
-      // 文案跟状态走：锅已经能出锅时，把“点顚锅”换成“点出锅”，否则玩家照做反而出错
-      textFn: function (D) {
-        if (!D || !D.dish) return null;
-        var bd = global.Game && global.Game.band ? global.Game.band() : null;
-        if (bd && D.doneness >= bd[0]) return '火候到了 —— 点下面「✅ 出锅」上桌';
-        return null;
-      },
-      sel: '#btnToss', selFn: function (D) {
-        // 能出锅了就该把高亮从「翻棵」挪到「出锅」——否则玩家按着高亮按会越搞越糊
-        if (!D || !D.dish) return null;
-        var bd = global.Game && global.Game.band ? global.Game.band() : null;
-        return (bd && D.doneness >= bd[0]) ? '#btnPlate' : null;
-      }, done: function (S, D) { return !!(D && ((D.served || 0) > 0 || (D.burned || 0) > 0) && !D.dish); } },
-    { text: '看气泡里的小字：他要「多辣」就点两下辣椒（对上给小费，弄错扣钱）；顶上红条涨满巡检就上门', scr: ['scServe'],
-      sel: '#seasonRow .sc-chili',   // 高亮的是真正能点的「辣」按钮，不是那行文字（文字 pointer-events:none，点了穿透到 canvas）
-      // 锅空着/刚上完菜时撒料架是收起的，此时高亮改指客人气泡（这一步本来就是教你读气泡小字）
-      selFn: function (D) {
-        // 撒料架只在“锅里有菜”时出现；锅空着、也没客人时，往下一层退：
-        // 气泡 → 顶上巡检条 → 菜品栏。不这样退就会出现“这一步一个框都不出”。
-        // 巡检条永远在，且这一步文字本来就提到“顶上红条”，指它比指菜架更对得上。
-        var cand = ['#seasonRow .sc-chili', '#orderBubble', '#patrolBig'];
-        for (var i = 0; i < cand.length; i++) {
-          var c = document.querySelector(cand[i]);
-          if (c && c.getBoundingClientRect().width > 4 && (!c.closest('.screen') || !c.closest('.screen').classList.contains('hide'))) return cand[i];
-        }
-        return '#shelf';
+      done: function () { return tutScreen() !== 'scRide'; } },
+
+    /* 4 看单 + 下锅：高亮菜架里客人点的那一道，而不是笼统的整条菜架 */
+    { text: '客人的单子在顶上气泡里 —— 点菜架里对应的那道菜下锅', scr: ['scServe'],
+      sel: '', selFn: function (D) {
+        var f = tutFront(D);
+        if (!f || !f.dish) return '#orderBubble';
+        var s = '#shelf .dish[data-dish="' + f.dish.id + '"]';
+        return document.querySelector(s) ? s : '#shelf';
       },
       textFn: function (D) {
-        if (!D || !D.dish) return '看气泡里的小字：辣度对得上就给小费，弄错扣钱；顶上红条涨满巡检就上门';
-        return null;
+        var f = tutFront(D);
+        if (!f) return '等第一位客人走过来…';
+        return '他要「' + (f.dish.short || f.dish.name) + '」' +
+          (f.want ? ' · ' + G.wantText(f.want) : '') + ' —— 点菜架里这一道下锅';
       },
-      /* 这一步要让它“等一会儿”：下一句就是巡检吹哨，
-         如果出到第 3 单就往下走，新手第一晚就只卖 3 单、只赚 300 块（实测第1天 carry 346）。
-         所以要求「辣度已试过 + 出够 8 单」，或者已经自己开追/结算。 */
+      lock: true,
+      done: function (S, D) { return !!(D && D.dish); } },
+
+    /* 5 撒辣：这一步的高亮完全由客人的要求决定（旧版无条件指辣椒 = 反向教学） */
+    { text: '他要「微辣」—— 点右边那颗「辣」罐', scr: ['scServe'],
+      sel: '', selFn: function (D) {
+        if (!D || !D.dish) return null;
+        var want = tutWantChili(D);
+        if (want <= 0) return null;                       // 他不要辣：不给高亮，指辣椒就是教错
+        var got = (D.season && D.season.chili) || 0;
+        return got >= want ? '#orderBubble' : '#seasonRow .sc-chili';
+      },
+      textFn: function (D) {
+        if (!D || !D.dish) return null;
+        var want = tutWantChili(D);
+        var got = (D.season && D.season.chili) || 0;
+        if (want <= 0) return '他写的是「不辣」—— 这单别放辣椒，口味对上才有小费';
+        if (got >= want) return '口味对上了 —— 别再加辣，加多了照样扣钱';
+        return '他要「' + G.wantText({ chili: want, extra: null }) + '」—— 点右边红色「辣」罐' +
+          (want >= 2 ? '（两下）' : '（一下）');
+      },
       done: function (S, D) {
         if (!D) return false;
-        if (S.phase === 'alert' || S.phase === 'chase' || S.phase === 'result') return true;
-        var chiliDone = !!(D.season && D.season.chili > 0) || (D.served || 0) >= 10;
-        return chiliDone && (D.served || 0) >= 8;
+        if (!D.dish) return true;                          // 已经出锅/烧糊：别把教程卡死
+        var want = tutWantChili(D);
+        /* 「不辣」下单时这一步没有任何要点的东西，done 会立刻成立——
+           结果提示只闪一帧，玩家根本没看到“别放辣椒”就跳到颠锅了。
+           这里给一个最短停留时间，让这句话真能在屏幕上待住。 */
+        if (want <= 0) return (Date.now() - tutIAt) >= 1600;
+        return ((D.season && D.season.chili) || 0) >= want;
       } },
+
+    /* 6 颠锅 8 下 */
+    { text: '点下面「🔥 颠锅」翻炒 8 下', scr: ['scServe'],
+      sel: '#btnToss', lock: true,
+      textFn: function (D) {
+        if (!D || !D.dish) return null;
+        var need = (G.CFG && G.CFG.stirNeed) || 8, n = D.stirCount || 0;
+        if (n >= need) return '翻匀了 —— 再颠就白费劲，等火候进绿区';
+        return '点下面「🔥 颠锅」翻炒 · 已翻 ' + n + '/' + need;
+      },
+      done: function (S, D) {
+        if (!D) return true;
+        if (!D.dish) return true;
+        var need = (G.CFG && G.CFG.stirNeed) || 8;
+        return (D.stirCount || 0) >= need;
+      } },
+
+    /* 7 出锅：还是同一个键 —— 熟了它自己变成「✅ 出锅」，高亮因此不会跑丢 */
+    { text: '火候进绿区 —— 点同一个绿键「✅ 出锅」上桌', scr: ['scServe'],
+      sel: '#btnToss', lock: true,
+      textFn: function (D) {
+        if (!D || !D.dish) return null;
+        var bd = G.band ? G.band() : null;
+        if (bd && D.doneness < bd[0]) return '还差一点火候：再点「🔥 颠锅」把熟度顶进绿区';
+        return '绿区到了 —— 点这个已经变绿的「✅ 出锅」上桌';
+      },
+      done: function (S, D) { return !(D && D.dish); } },
+
+    /* 8 收钱：钱落在桌上（#cashPile），不收就白干 */
+    { text: '钱落在桌上了 —— 点右下角「💰 收」把它收进兜里', scr: ['scServe'], lock: true,
+      sel: '', selFn: function () {
+        return (global.UI && UI.cashNow && UI.cashNow() > 0) ? '#cashPile' : '#orderBubble';
+      },
+      done: function () { return !(global.UI && UI.cashNow && UI.cashNow() > 0); } },
+
+    /* 9 巡检 → 收摊 → 逃跑
+       教程第一晚只教一条完整闭环：出摊 → 下锅 → 撒辣 → 颠锅 → 出锅 → 收钱 → 收摊 → 回家。
+       所以收完第一单的钱，这一步的 enter 就主动吹哨（Game.__alert），不再让新手先卖满 8 单：
+       以前那段“再卖到 8 单”很磨人，而且高亮只能盯着一根红条，什么也教不了。 */
     { text: '巡检来了！按住「收摊」把锅端走，收完立刻按住屏幕冲刺甩掉他',
       scr: ['scServe', 'scRide'], sel: '#btnPack', lock: true, place: 'top',
-      // 哨声和「收摊」提示合在一步：原来分两步，从“闪红”到“能跑”只隔一两帧，
-      // 玩家根本读不完第一句提示。逃跑也并进来——切巷提示本来就在屏幕上。
       enter: function (S) {
         var f = document.getElementById('alarmFlash');
         if (f) { f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
         try {
-          /* 示教巡检只在教程夜开：不然教程卡住/跨夜后，这一步会把真实的一晚">强行塞一次巡检，
-             玩家根本没做错什么就被查一遗。白天照样有真巡检，不需要这时候强行加。 */
-          var safe = !!(global.Game && global.Game.tutSafe && global.Game.tutSafe());
+          /* 示教巡检只在教程夜开：不然教程卡住/跨夜后，这一步会把真实的一晚强行塞一次巡检。 */
+          var safe = !!(global.Game && Game.tutSafe && Game.tutSafe());
           if (safe && S && S.phase === 'serve' && global.Game && Game.__alert) Game.__alert();
         } catch (e) {}
       },
       done: function (S) { return S.phase === 'result'; } },
-    { text: '看「带回」是多少 —— 这是今晚赚到的，明天能拿去升级装备', scr: ['scResult'],
-      sel: '#btnNext', lock: true, done: function (S) { return S.phase === 'home' || S.phase === 'up'; } },
-    /* 第 8 步：唯一“不做就慢性失败”的系统——钱不花就是白攒，而升级是通往一百万的唯一路。
-       它不占开场注意力：只在第一晚结算回屋后才出现，玩家一旦发车就结束教程。 */
-    { text: '钱花在车和锅上：车快少撞、锅宽少糊 —— 回屋先升一次再出门', scr: ['scHome', 'scUp'],
+
+    /* 10 结算 → 回家 */
+    { text: '看「带回」是多少 —— 这是今晚赚到的', scr: ['scResult'],
+      sel: '#btnNext', lock: true,
+      done: function (S) { return S.phase === 'home' || S.phase === 'up'; } },
+
+    /* 11 回屋升级：唯一“不做就慢性失败”的系统，放在最后一步。
+       死锁修正：第一晚到这一步手上只有一千多，最便宜的锅还差 ¥748，旧版 done() 只认
+       “买了”或“出门了” —— 玩家站在面板里既买不起又不知道能走，看起来就是卡死。
+       现在改成“打开看过 + 回屋”就算过，钱不够不是玩家的错。 */
+    { text: '点「升级装备」看一眼：车和锅值不值得攒钱', scr: ['scHome', 'scUp'],
       sel: '#btnUp',
       selFn: function () {
         if (tutScreen() !== 'scUp') return null;
-        // 优先指“买得起”的那一行；都买不起就指第一行（车），并告诉他差多少
         if (document.querySelector('#upList .up-row.can .u-buy')) return '#upList .up-row.can .u-buy';
-        return '#upList .up-row';
+        /* 一样都买不起：不指那个点不动的行，改指“回屋”，让人知道路在哪 */
+        return '#upBack';
       },
+      enter: function () { tutUpSeen = false; },
       textFn: function () {
         if (tutScreen() !== 'scUp') return null;
-        return document.querySelector('#upList .up-row.can')
-          ? '挑一个买得起的点了就升级：车优先（少撞就少丢钱），其次锅（绿区宽）'
-          : '钱还不够：按钮上写着差多少，攒够再来 —— 别把钱白白攥在手里';
+        if (document.querySelector('#upList .up-row.can')) {
+          return '有买得起的就点一下：车优先（少撞就少丢钱），其次锅（绿区变宽）';
+        }
+        return '这些还都买不起 —— 点下面「回屋 · 出去攒钱」，先多摆几晚再来';
       },
-      /* 只有“真的出门去玩”才算这步过完。去设置/纪录再回屋不该把教程结束掉：
-         教程一结束新手保护（tutSafe）就没了，第 1 晚的“必赢”也就没了。 */
       done: function (S) {
         var s = tutScreen();
-        if (s === 'scUp' || s === 'scHome' || s === 'scSet' || s === 'scBoard') return false;
-        if (s) return true;
-        // 兵无尽保证：只要能判定“已经在玩”（不靠屏幕栈），也算过完。
-        // 不然任何跳过 scPick 的路径（QA 脚本直接 depart、以后加的新入口）
-        // 会把教程永久卡在第 8 步，每日目标就一直停在教程版“出餐 8 单”。
+        if (s === 'scUp') { tutUpSeen = true; return false; }
+        if (s === 'scHome') return tutUpSeen && (Date.now() - tutIAt) >= 600;   // 看过就放行
+        if (s) return true;                     // 设置/榜单/城市：看过也算过
         return !!(S && (S.phase === 'ride' || S.phase === 'serve' ||
           S.phase === 'alert' || S.phase === 'chase' || S.phase === 'result'));
       } }
   ];
-  var tutI = 0, tutActive = false, tutHL = null, tutClickOK = false, tutSelNow = '';
+  var tutI = 0, tutActive = false, tutHL = null, tutClickOK = false, tutSelNow = '', tutIAt = 0;
+  var tutUpSeen = false;   // 第 11 步：是否已经打开过升级面板（决定“回屋”能不能算过）
 
+  var tutLockOn = null;
   function tutLock(on) {
-    if (global.document && document.body) document.body.classList.toggle('tut-lock', !!on);
+    /* 幂等：旧版每 16Hz 都 toggle 一次 body 类，`body.tut-lock *{pointer-events:none}`
+       会让整棵 DOM 每次都重算样式（教程期掉帧的主因之一）。 */
+    on = !!on;
+    if (!global.document || !document.body || tutLockOn === on) return;
+    tutLockOn = on;
+    document.body.classList.toggle('tut-lock', on);
   }
   /* ---- 引导层：聚光洞 + 手指 ---- */
-  var spotEl = null, arrowEl = null;
+  var spotEl = null, arrowEl = null, dimBits = null;
+  /* 全屏压暗：四块“布”拼出洞口（上/下/左/右），每块都是 body 直挂 + 内联背景。
+     box-shadow:0 0 0 9999px 与 clip-path:polygon(evenodd,…) 在真机 Chrome 上都不上屏，
+     只有最普通的 div+background 实测能画出来。 */
+  function tutDimShow(l, t, w, h) {
+    if (!dimBits) return;
+    var k = Math.round(l) + ',' + Math.round(t) + ',' + Math.round(w) + ',' + Math.round(h);
+    if (dimBits.__k === k) return;
+    dimBits.__k = k;
+    var L = Math.max(0, Math.round(l)), T = Math.max(0, Math.round(t));
+    var R = Math.max(0, innerWidth - (L + Math.round(w))), B = Math.max(0, innerHeight - (T + Math.round(h)));
+    var W = Math.round(w), H = Math.round(h);
+    dimBitsSet(dimBits[0], 0, 0, '100%', T);
+    dimBitsSet(dimBits[1], 0, T + H, '100%', B);
+    dimBitsSet(dimBits[2], 0, T, L, H);
+    dimBitsSet(dimBits[3], L + W, T, R, H);
+  }
+  function dimBitsSet(el, left, top, w, h) {
+    if (!el) return;
+    var kk = left + ',' + top + ',' + w + ',' + h;
+    if (el.__k === kk) return;
+    el.__k = kk;
+    el.style.display = 'block';
+    el.style.left = left + 'px'; el.style.top = top + 'px';
+    el.style.width = (typeof w === 'number' ? w + 'px' : w);
+    el.style.height = (typeof h === 'number' ? h + 'px' : h);
+  }
   function tutSpotInit() {
     if (spotEl || !global.document) return;
     spotEl = document.createElement('div'); spotEl.id = 'tutSpot';
     arrowEl = document.createElement('div'); arrowEl.id = 'tutArrow'; arrowEl.textContent = '👆';
+    dimBits = [];
+    for (var bi = 0; bi < 4; bi++) {
+      var bit = document.createElement('div');
+      bit.style.cssText = 'position:fixed;display:none;pointer-events:none;z-index:62;background:rgba(24,12,2,.45)';
+      document.body.appendChild(bit);
+      dimBits.push(bit);
+    }
     document.body.appendChild(spotEl); document.body.appendChild(arrowEl);
   }
   function tutSpotOff() {
-    if (spotEl) spotEl.style.display = 'none';
-    if (arrowEl) arrowEl.style.display = 'none';
+    if (spotEl) { spotEl.style.display = 'none'; spotEl.__k = null; spotEl.__rk = null; }
+    if (dimBits) {
+      for (var bi2 = 0; bi2 < dimBits.length; bi2++) { dimBits[bi2].style.display = 'none'; dimBits[bi2].__k = null; }
+      dimBits.__k = null;
+    }
+    if (arrowEl) { arrowEl.style.display = 'none'; arrowEl.__k = null; }
   }
   var tutSpotInfo = null;
   function tutSpot(el) {
@@ -933,6 +1266,11 @@
     var boxOf = el.closest ? el.closest('.screen') : null;
     if (boxOf && boxOf.classList.contains('hide')) live = false;
     var r = el.getBoundingClientRect();
+    /* 同一目标 + 同一位置：整段跳过（含 elementFromPoint 与所有样式写入）。
+       真机卡顿的热点就在这——教程每帧重算一遍聚光位置+手指位置，把 3D 帧抢干了。 */
+    var rk = (tutSelNow || '') + '|' + Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width) + ',' + Math.round(r.height);
+    if (spotEl.__rk === rk && spotEl.style.display === 'block') return;
+    spotEl.__rk = rk;
     var hitTag = null;
     // 遮挡判定：目标中心点命中的东西，如果属于“另一块可见屏幕”，就说明目标其实被盖住了。
     // 注意不能用 top !== el 直接判：气泡/文字层是 pointer-events:none，命中的永远是底下 canvas。
@@ -956,17 +1294,57 @@
     // 目标被屏幕边缘切掉一半时先不画：刹幕动画/进场位移那几帧里，框会在屏幕上猛跳一下
     if (r.top < -1 || r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) { tutSpotOff(); return; }
     var pad = 7;
-    spotEl.style.display = 'block';
-    spotEl.style.left = (r.left - pad) + 'px';
-    spotEl.style.top = (r.top - pad) + 'px';
-    spotEl.style.width = (r.width + pad * 2) + 'px';
-    spotEl.style.height = (r.height + pad * 2) + 'px';
-    // 手指默认在目标上方往下指；目标贴近顶部时改到下方往上指
+    tutDimShow(r.left - pad, r.top - pad, r.width + pad * 2, r.height + pad * 2);
+    /* 位置没变就不写样式：每次写 left/top 都会让这块 9999px 的遮罩重新合成 */
+    var gk = Math.round(r.left - pad) + ',' + Math.round(r.top - pad) + ',' + Math.round(r.width + pad * 2) + ',' + Math.round(r.height + pad * 2);
+    if (spotEl.__k !== gk || spotEl.style.display !== 'block') {
+      spotEl.__k = gk;
+      spotEl.style.display = 'block';
+      spotEl.style.left = (r.left - pad) + 'px';
+      spotEl.style.top = (r.top - pad) + 'px';
+      spotEl.style.width = (r.width + pad * 2) + 'px';
+      spotEl.style.height = (r.height + pad * 2) + 'px';
+    }
+    // 手指：默认停在目标上方往下指。
+    // 两个坑：目标上方如果紧贴着另一个按钮（撒料「葱」在「辣」上面、首页「出发摆摊」在「升级装备」上面），
+    // 手指就会压在隔壁那颗上，看起来像指错了——所以先探一下上方是不是别人的控件；
+    // 小控件（撒料罐这类）干脆只留光圈，不拿手指去盖。
     var toBottom = (r.top - pad) < 104;
-    arrowEl.style.display = 'block';
-    arrowEl.style.left = (r.left + r.width / 2) + 'px';
-    arrowEl.style.top = toBottom ? (r.bottom + pad + 4) + 'px' : (r.top - pad - 32) + 'px';
-    arrowEl.classList.toggle('up', toBottom);
+    var ccx = Math.round(r.left + r.width / 2);
+    var occluded = false;
+    try {
+      for (var oi = 0; oi < 2; oi++) {
+        var py = r.top - (oi ? 14 : 30);
+        if (py < 2) { occluded = true; break; }
+        var up = document.elementFromPoint(ccx, py);
+        if (!up || up === el || (el.contains && el.contains(up))) continue;
+        var txt = (up.textContent || '').replace(/\s+/g, '');
+        // 上方紧贴着别人（按钮或带字的一行）→ 手指直接压上去就会像“指隔壁”
+        if (txt.length || (up.closest && up.closest('button,.card,.dish,.season-btn,.u-buy,.up-row,.place'))) { occluded = true; break; }
+      }
+    } catch (e) {}
+    if (occluded && r.height < 44 && r.width < 96) {
+      arrowEl.style.display = 'none';      // 又小又挤（撒料罐这类）：只留光圈，不拿手指去盖
+    } else {
+      arrowEl.style.display = 'block';
+      if (occluded) {
+        arrowEl.style.fontSize = '20px';
+        if (r.height < 44) {
+          // 矮框（首页那排按钮）：手指放进右端内侧，标签在中间，不会被盖，也不会跑到隔壁
+          arrowEl.style.left = (r.right - 20) + 'px';
+          arrowEl.style.top = Math.round(r.top + (r.height - 22) / 2) + 'px';
+        } else {
+          // 大目标：手指尖压在自己的上沿上
+          arrowEl.style.left = ccx + 'px';
+          arrowEl.style.top = (r.top - 16) + 'px';
+        }
+      } else {
+        arrowEl.style.fontSize = '26px';
+        arrowEl.style.left = ccx + 'px';
+        arrowEl.style.top = toBottom ? (r.bottom + pad + 4) + 'px' : (r.top - pad - 32) + 'px';
+      }
+      arrowEl.classList.toggle('up', toBottom);
+    }
   }
   /* ------------------------------------------------------- 一次性提示（梨个） */
   /* 有些东西塞进主线会把开场撑爆（7→11 步新手读不完），但不教又直接亏钱：
@@ -1043,6 +1421,7 @@
       var tt0 = st.text;
       if (st.textFn) { try { tt0 = st.textFn(Dt0) || tt0; } catch (e) {} }
       txt(t, tt0);
+      tutTextNow = tt0 || '';   // 记下来：tutTick 只在文字真变了才重写（不跟 textFn 抢）
     }
     var ctr = $('tutStepN'); if (ctr) ctr.textContent = (tutI + 1) + '/' + TUT.length;
     // 只在这一步对应的屏幕显示气泡：之前玩家在第 9 步顺手点开“升级装备”，
@@ -1073,13 +1452,28 @@
         tutSpot(el);
         // 关键：必须真的点到这一下才算过（程序化触发也走这条）
         if (st.lock) {
-          el.addEventListener('click', function () { tutClickOK = true; }, { once: true, capture: true });
+          el.addEventListener('click', function () {
+            tutClickOK = true;
+            /* 点完立刻判一次：不等下一帧（setTimeout 0 = 等游戏自己的 click 处理器跑完）。
+               玩家点中高亮后，高亮必须当场消失进下一步——
+               以前要等 tutTick 的下一个节拍，真机上看起来就是“我点了，它还在指”。 */
+            setTimeout(function () {
+              try {
+                var Gg = global.Game;
+                tutTick(Gg && Gg.S, (Gg && Gg.__D) ? Gg.__D() : null);
+              } catch (e) {}
+            }, 0);
+          }, { once: true, capture: true });
         }
         // 单次点击的步骤：锁住其它交互，必须点这一下才能往下走
         tutLock(!!st.lock);
       } else {
         tutSpotOff();
-        tutLock(false);      // 目标还没出现（比如结算页还没渲染）就先不锁
+        /* 目标还没出现（结算页未渲染 / 客人还没走过来）也不能解锁。
+           以前这里一律 tutLock(false)，于是「等第一位客人」的那几十秒整屏都能点，
+           玩家随手点了别的菜/别的境，教程就再也对不上（真机反馈“点完了还是没变化”就源于此）。
+           保持本步的锁；着手只留右下角「跳过」（.tut-tip 在 CSS 白名单里）。 */
+        tutLock(!!st.lock);
       }
     } else {
       tutSpot(null);       // 「按住」类步骤不给聚光洞，只留气泡
@@ -1091,6 +1485,7 @@
     tutLock(!!st.lock);
   }
   var tutDomT = 0;
+  var tutTextNow = '';   // 当前气泡文字：textFn 随状态变（翻锅 n/8、口味对不对），只有真变了才写 DOM
   var tutScrSeen = '';   // 上次已知的屏幕：只在“换屏”时同步气泡显隐（每帧跑会强制同步布局）
   function tutTick(S, D) {
     if (!tutActive) return;
@@ -1102,7 +1497,7 @@
     var doDom = (nowT - tutDomT) >= 60;
     if (doDom) tutDomT = nowT;
     // 聚光洞跟着目标走：屏幕旋转/列表滚动时重算位置（16Hz 足够）
-    if (doDom && st.sel && tutHL) tutSpot(tutHL);
+    if (doDom && tutHL) tutSpot(tutHL);
     /* 换屏后立即同步气泡：tutRender 只在本步开始时跑，玩家中途自己换了屏（比如提前收摊
        进了结算页），气泡就会留在上一个屏幕上、盖着新界面的内容。 */
     if (doDom) {
@@ -1117,17 +1512,30 @@
     // 锁定步骤的维护：
     //   · 目标还在屏幕上、玩家还没点 → 锁住其它交互，等这一下
     //   · 目标已经换屏消失（点了之后界面切走了） → 立刻解锁并放行，交给 done() 判定，避免锁死
+    // 注意：这里不能再 return（旧版一看到目标可见就 return），否则下面的“高亮跟着状态换”
+    // 永远跑不到，高亮就会钉死在进这一步时渲染的那个元素上。
     if (st.lock) {
-      if (!tutClickOK) {
-        if (!doDom) return;                     // 这帧不读布局，保持上帧的锁定状态
-        var tgt = st.sel ? document.querySelector(stepSel(st, D)) : null;
-        var visible = !!(tgt && tgt.offsetParent !== null && tgt.getBoundingClientRect().width > 0);
-        if (visible) { tutLock(true); return; }
+      /* 锁只看「本步该不该锁」+「玩家是不是已经点过了」，不再看目标当下是否可见。
+         旧版用 visible 做条件，于是两处漏洞：
+         ① 目标还没渲染（等客人/结算页正在画）时锁被解掉，整屏可点；
+         ② 高亮还有 60ms 的重算延迟，窗口内玩家点别的菜照样生效，
+            于是“教程一直在指老地方、界面早就不变了”（真机反馈）。 */
+      if (doDom) tutLock(!tutClickOK);
+    }
+    // 文案跟着状态走：这一步的 textFn 每 60ms 重算一次（翻锅 n/8、口味对上没），变了就换
+    // 旧版只在“进这一步/换屏”时算文字，所以点完按钮文字永远是开头那句，看起来像没反应。
+    if (doDom && st.textFn) {
+      var ttl = null;
+      try { ttl = st.textFn(D) || null; } catch (e) { ttl = null; }
+      if (ttl && ttl !== tutTextNow) {
+        tutTextNow = ttl;
+        var tnl = $('tutText');
+        if (tnl) txt(tnl, ttl);
       }
-      tutLock(false);
     }
     // 目标可能晚于本步渲染才出现，定时补挂高亮
-    if (doDom && st.sel) {
+    // （条件里必须带 selFn：只写了 selFn 的步骤以前永远不会跟着状态换高亮）
+    if (doDom && (st.sel || st.selFn)) {
       var liveSel = stepSel(st, D);
       var live = liveSel ? document.querySelector(liveSel) : null;
       tutSelNow = liveSel;
@@ -1147,7 +1555,7 @@
       return;
     }
     try { ok = !!st.done(S, D); } catch (e) { ok = false; }
-    if (ok) { tutI++; if (tutI >= TUT.length) { tutEnd(); return; } tutRender(S); }
+    if (ok) { tutI++; tutIAt = Date.now(); if (tutI >= TUT.length) { tutEnd(); return; } tutRender(S); }
   }
   function tutStart() {
     if (!global.__tutGuard) {
@@ -1162,7 +1570,7 @@
       }, true);
     }
     if (tutActive) return;
-    tutActive = true; tutI = 0;
+    tutActive = true; tutI = 0; tutIAt = Date.now();
     var b = $('tutSkip');
     if (b && !b.__bound) {
       b.__bound = 1;
@@ -1271,6 +1679,8 @@
     if (p === 'setup') {
       $('setupTip').classList.remove('hide');
       $('setupText').textContent = '支摊中…';
+      /* 每晚重画菜架：dishPool() 看的是当天，菜是随天数解锁的 */
+      if (paintShelf) paintShelf();
     }
     if (p === 'result') refreshHud();
     refreshHud();
@@ -1383,7 +1793,8 @@
     var q = (D && D.queue) || [];
     for (var i = 0; i < slots.length; i++) {
       var s = slots[i], item = q[i];
-      if (!item) { s.el.classList.remove('on'); continue; }
+      /* 队首的菜名已经在大气泡里了（重复 + 会压住提示条/锅口），小标签只服务排队的人 */
+      if (!item || i === 0) { s.el.classList.remove('on'); continue; }
       var p = global.World && World.custHead ? World.custHead(item.slot === undefined ? i : item.slot) : null;
       if (!p) { s.el.classList.remove('on'); continue; }
       if (s.key !== item.dish.id) {
@@ -1392,7 +1803,7 @@
         s.nm.textContent = item.dish.short || item.dish.name || '';
       }
       var px2 = Math.max(0.07, Math.min(0.93, p.x));
-      var py2 = Math.max(0.15, Math.min(0.60, p.y));
+      var py2 = Math.max(0.15, Math.min(0.42, p.y));
       s.el.style.left = (px2 * 100).toFixed(2) + '%';
       s.el.style.top = (py2 * 100).toFixed(2) + '%';
       var r2 = Math.max(0, Math.min(1, item.left / item.max));
@@ -1428,9 +1839,20 @@
     lastSvcSig = sig;
     if (wantId !== lastWant) {
       lastWant = wantId;
-      Array.prototype.forEach.call($('shelf').children, function (b) {
-        b.classList.toggle('want', b.getAttribute('data-dish') === wantId);
+      var sh = $('shelf'), tgt = null;
+      Array.prototype.forEach.call(sh.children, function (b) {
+        var on = b.getAttribute('data-dish') === wantId;
+        b.classList.toggle('want', on);
+        if (on) tgt = b;
       });
+      /* 客一点单，菜架自己滚到那道菜（用户：`我们希望自己滚动到那个菜上，然后用户可以直接点，
+         不要自己手动拖动`）——居中显示，旁边还看得到上一道下一道 */
+      if (tgt && sh.scrollTo) {
+        var dx = tgt.getBoundingClientRect().left - sh.getBoundingClientRect().left;
+        var wantLeft = Math.max(0, sh.scrollLeft + dx - (sh.clientWidth - tgt.offsetWidth) / 2);
+        try { sh.scrollTo({ left: wantLeft, behavior: 'smooth' }); }
+        catch (e) { sh.scrollLeft = wantLeft; }
+      }
     }
     Array.prototype.forEach.call($('shelf').children, function (b) { dis(b, shelfOff); });
     // 扫地的按钮已移除：垃圾机制在 game.js plate() 里停用后，地面永远是干净的，
@@ -1472,9 +1894,12 @@
         var hp = (global.World && World.custHead) ? World.custHead(front.slot === undefined ? 0 : front.slot) : null;
         if (hp) {
           var bx2 = Math.max(0.13, Math.min(0.87, hp.x)) * 100;
-          // 教程气泡在第 1 晚占着右上，这时把客人气泡往下压一点，两个不要叠
+          // 教程气泡在第 2 晚占着右上，这时把客人气泡往下压一点，两个不要叠
           var tutOn = (function () { var te = $('tutTip'); return !!(te && !te.classList.contains('hide')); })();
-          var by2 = Math.max(tutOn ? 42 : 20, Math.min(46, hp.y * 100 - 3.5));
+          /* 上限定在 27%：以前 46% 会把气泡压到锅口上（客人就站在锅后头），
+             第一人称看锅被挡一半。锅口大约从 38% 开始，27% 刚好留缝。 */
+          var capY = tutOn ? 32 : 27;
+          var by2 = Math.max(20, Math.min(capY, hp.y * 100 - 3.5));
           memo(ob, 'obp', bx2.toFixed(1) + ',' + by2.toFixed(1), function (v) {
             var a2 = v.split(',');
             ob.style.setProperty('--obx', a2[0] + '%');
@@ -1540,6 +1965,17 @@
 
   function serveTick(D) {
     positionWokHud();
+    /* 备菜时整块锅边读表（绿弧/指针/提示胶囊）先让位：镜头推到砧板上，它正好压在豆角上 */
+    var _hud0 = $('wokHud');
+    if (_hud0) _hud0.classList.toggle('hide', !!D.prep);
+    if (D.prep) {
+      /* 镜头已在砧板特写上：订单气泡/排队气泡会直接盖住食材，先收起来；
+         出备菜时把结构签名清掉，下一帧重新渲染气泡与菜架状态 */
+      var _ob = $('orderBubble'); if (_ob) _ob.classList.add('hide');
+      refreshCustBubs(null);
+      lastSvcSig = '';
+      return;
+    }
     var pct = Math.min(100, Math.max(0, D.doneness || 0));
     var _bd = G.band ? G.band() : [G.CFG.readyMin, G.CFG.readyMax];
     var canServe = !!(D.dish && D.burned01 <= 0.85 && D.doneness >= _bd[0]);   // == Game.canPlate()
@@ -1617,9 +2053,20 @@
     // 很多玩家看到连击数字跳却不知道它有什么用，首次到 3 连时说一句
     if (D.combo >= 3) tipOnce('combo', '连击越高小费越多：8 连起 ×1.30 —— 手顺比多接单更值钱');
 
+    /* 35% 的单子会要「多葱 / 加蛋」，以前一句都没教过：不加 ×0.84，玩家只觉得莫名少钱。
+       首次碰到这种单子时，把高亮直接指到对应那个罐子上。 */
+    try {
+      var fr = D.queue && D.queue[0];
+      var ek = fr && fr.want && fr.want.extra;
+      if (D.dish && ek && !(D.season && D.season[ek] > 0)) {
+        tipOnce('extra', '他要「' + (ek === 'egg' ? '加蛋' : ek === 'scallion' ? '多葱' : '辣子多') +
+          '」· 点右边那个罐子；加料到位 ×1.10，忘了 ×0.84', '.sc-' + ek);
+      }
+    } catch (e) {}
+
     // 锅口状态短提示
     var ico = '🍳';
-    var hint = '点下方菜品下锅';
+    var hint = (G.prepOn && G.prepOn()) ? '先点菜品选料 · 砧板上切好再下锅' : '点下方菜品下锅';
     if (needWash) {
       ico = '🧽';
       hint = '左右擦锅 / 点一下刷锅';
@@ -1674,7 +2121,10 @@
        并且把窗口做成环形倒计时，不用背秒数就知道该什么时候按。 */
     var fbBtn = $('btnFlip');
     if (fbBtn) {
-      var fbShow = !!(D.dish && !needWash && D.burned01 < 0.85 && (D.verb === 'flip' || D.verb === 'fry'));
+      /* 熟了就把位置让给「出锅」：以前 flip/fry 类（铁板鱿鱼、牛柳、油炋豆腐）
+         一直占着翻面键，而 #btnToss 对这两类被无条件隐藏、#btnPlate 又被上面强制 hide，
+         结果熟到 100 也没任何能点的出锅键——鲏鱼直接卡死。 */
+      var fbShow = !!(D.dish && !needWash && D.burned01 < 0.85 && (D.verb === 'flip' || D.verb === 'fry') && !canServe);
       fbBtn.classList.toggle('hide', !fbShow);
       if (fbShow) {
         var nowV3 = (G.now ? G.now() : 0);
@@ -1695,7 +2145,7 @@
     // 常驻「颠锅」：下锅后出现，脏锅时变成「刷锅」，熟了变绿提示可以出锅
     var tsBtn = $('btnToss');
     if (tsBtn) {
-      var tsShow = (!!D.dish || needWash) && !(D.dish && (D.verb === 'flip' || D.verb === 'fry'));
+      var tsShow = (!!D.dish || needWash) && (!D.dish || !(D.verb === 'flip' || D.verb === 'fry') || canServe);
       tsBtn.classList.toggle('hide', !tsShow);
       tsBtn.classList.toggle('ready', canServe);
       tsBtn.classList.toggle('dirty', !!needWash);
@@ -1830,8 +2280,10 @@
     /* 巡查红框只在摆摊时亮：结算是盖在夜市上的遮罩，攒下的 .warn 不清会一直红着，
        玩家会以为“我还在被追” */
     var dgR = $('danger'); if (dgR) dgR.classList.remove('warn');
-    var title = r.caught ? '被逮住了' : r.reason === 'escape' ? '甩掉了！' : r.reason === 'close' ? '打烊' : '收摊回家';
-    var icon = r.caught ? '😱 ' : r.reason === 'escape' ? '🏃 ' : r.reason === 'close' ? '🏪 ' : '🌙 ';
+    var title = r.caught ? '被逮住了' : r.reason === 'escape' ? '甩掉了！' : r.reason === 'close' ? '打烊'
+      : r.reason === 'offline' ? '回来晚了' : '收摊回家';
+    var icon = r.caught ? '😱 ' : r.reason === 'escape' ? '🏃 ' : r.reason === 'close' ? '🏪 '
+      : r.reason === 'offline' ? '📴 ' : '🌙 ';
     var carryVal = (r.carry != null ? r.carry : r.net) || 0;
     $('resTitle').textContent = icon + title + ' · ' + r.place;
     $('resBig').textContent = wx(carryVal);
@@ -1864,7 +2316,12 @@
     // 逛街增益的因果：没有这一行，玩家永远不知道那 80 块花得值不值
     var cn = $('resCity');
     if (cn) {
-      if (r.cityNote) {
+      if (r.offline) {
+        /* 中途退出被补结算：把钱、罚款的来由说清楚，不让玩家以为丢档了 */
+        cn.classList.remove('hide');
+        cn.innerHTML = '📴 这一晚是中途退出的：出锅赚到的钱照给' +
+          (r.fine > 0 ? '，但当时正在被巡检查，罚款照扣' : '，没跑掉的罚款不算');
+      } else if (r.cityNote) {
         cn.classList.remove('hide');
         cn.innerHTML = '🌃 昨晚去了<b>' + r.cityNote.name + '</b> → ' + r.cityNote.tx;
       } else {
@@ -1872,6 +2329,20 @@
       }
     }
 
+    // 刀工结算：备菜不只是“多拿一点”，得告诉玩家今晚切得怎么样
+    var rp = $('resPrepTip');
+    if (rp) {
+      var tl = r.prep || null, arr = [], winSum = 0, winN = 0;
+      if (tl) Object.keys(tl).forEach(function (k) { arr.push([k, tl[k]]); });
+      if (arr.length) {
+        arr.sort(function (a, b) { return b[1] - a[1]; });
+        var txts = arr.slice(0, 2).map(function (x) { return x[0] + (x[1] > 1 ? ' ×' + x[1] : ''); });
+        rp.classList.remove('hide');
+        rp.innerHTML = '🔪 今晚刀工：' + txts.join(' · ');
+      } else {
+        rp.classList.add('hide');
+      }
+    }
     // 结算的落差：光看一个数字不会兴奋，看“比昨天多多少 / 离纪录差多少”才会
     var last = r.prevCarry || 0, best = r.bestCarry || 0;
     var cmp = $('resCompare');
@@ -1975,15 +2446,32 @@
     refreshHud();
   }
 
+  /* 广告回调的可见反馈：成功必须看得见奖励，失败必须看得见原因（233 预览环境里广告会走失败回调） */
+  var AD_WHY = {
+    duplicate: '这单已经领过了', skipped: '广告跳过了，没拿到', closed: '广告没看完',
+    busy: '还有一次广告在处理中', 'no-sdk': '广告组件没加载', unsupported: '当前环境不支持广告（233 预览里就是这样）',
+    error: '广告加载失败', throw: '广告调用出错'
+  };
+  function adWhy(extra) {
+    if (!extra) return '广告没完成';
+    if (AD_WHY[extra]) return AD_WHY[extra];
+    if (String(extra).indexOf('status-') === 0) return '广告没播完（' + extra.slice(7) + '）';
+    return '广告没完成（' + extra + '）';
+  }
+  function adSay(txt, ok) { float(txt, ok ? '#7fd07f' : '#ff9a6a', 0.5, 0.58); }
+
   function adWatch() {
     if (!global.Ads) return;
     var btn = $('btnAd');
     btn.disabled = true;
     btn.textContent = '加载广告…';
     global.Ads.showRewarded({
-      onReward: function () { G.adDouble(); btn.disabled = false; },
-      onSkip: function () { btn.disabled = false; btn.textContent = '广告没看完，不能翻倍'; },
-      onFail: function () { btn.disabled = false; btn.textContent = '广告不可用，稍后再试'; }
+      onReward: function () {
+        btn.disabled = false; btn.textContent = '📺 看广告 · 带回翻倍';
+        G.adDouble(); adSay('翻倍到账！', true);
+      },
+      onSkip: function (why) { btn.disabled = false; btn.textContent = '📺 看广告 · 带回翻倍'; adSay(adWhy(why), false); },
+      onFail: function (why) { btn.disabled = false; btn.textContent = '📺 看广告 · 带回翻倍'; adSay(adWhy(why), false); }
     });
   }
 
@@ -1996,9 +2484,13 @@
     var old = btn.textContent;
     btn.textContent = '加载广告…';
     global.Ads.showRewarded({
-      onReward: function () { btn.disabled = false; if (kind === 'boost') G.adBoost(); else G.adFineBack(); },
-      onSkip: function () { btn.disabled = false; btn.textContent = '没看完，再试一次'; },
-      onFail: function () { btn.disabled = false; btn.textContent = old; }
+      onReward: function () {
+        btn.disabled = false; btn.textContent = old;
+        if (kind === 'boost') G.adBoost(); else G.adFineBack();
+        adSay(kind === 'boost' ? '明晚客流 +15%' : '已赎回一半', true);
+      },
+      onSkip: function (why) { btn.disabled = false; btn.textContent = old; adSay(adWhy(why), false); },
+      onFail: function (why) { btn.disabled = false; btn.textContent = old; adSay(adWhy(why), false); }
     });
   }
 
@@ -2024,9 +2516,9 @@
     b.disabled = true;
     if (sub) sub.textContent = '加载广告…';
     global.Ads.showRewarded({
-      onReward: function () { b.disabled = false; G.adTrafficNow(); adTrafficPaint(); },
-      onSkip: function () { b.disabled = false; if (sub) sub.textContent = '没看完 · 没拿到加成'; },
-      onFail: function () { b.disabled = false; if (sub) sub.textContent = '广告暂不可用'; }
+      onReward: function () { b.disabled = false; G.adTrafficNow(); adTrafficPaint(); adSay('今晚客流 +15%', true); },
+      onSkip: function (why) { b.disabled = false; if (sub) sub.textContent = '多来几个客人 · 每天一次'; adSay(adWhy(why), false); },
+      onFail: function (why) { b.disabled = false; if (sub) sub.textContent = '多来几个客人 · 每天一次'; adSay(adWhy(why), false); }
     });
   }
 
@@ -2047,9 +2539,9 @@
     if (!b || !global.Ads) return;
     b.disabled = true;
     global.Ads.showRewarded({
-      onReward: function () { b.disabled = false; G.adBurnRescue(); },
-      onSkip: function () { b.disabled = false; },
-      onFail: function () { b.disabled = false; }
+      onReward: function () { b.disabled = false; G.adBurnRescue(); adSay('锅救回来了', true); },
+      onSkip: function (why) { b.disabled = false; adSay(adWhy(why), false); },
+      onFail: function (why) { b.disabled = false; adSay(adWhy(why), false); }
     });
   }
 
@@ -2064,9 +2556,9 @@
     if (!b || !global.Ads) return;
     b.disabled = true;
     global.Ads.showRewarded({
-      onReward: function () { b.disabled = false; G.adPatience(); },
-      onSkip: function () { b.disabled = false; },
-      onFail: function () { b.disabled = false; }
+      onReward: function () { b.disabled = false; G.adPatience(); adSay('客人再等等', true); },
+      onSkip: function (why) { b.disabled = false; adSay(adWhy(why), false); },
+      onFail: function (why) { b.disabled = false; adSay(adWhy(why), false); }
     });
   }
 
@@ -2109,8 +2601,60 @@
   var wipeArm = 0;
 
   /* 设置页先把「将被删掉的东西」摆出来，别让人误触 */
-  function paintSetStat() {
-    var el = $('setStat');
+  /* ---------------------------------------------------------------- 兑换码
+     包里只有哈希（src/codes.js，tools/gen-codes.js 生成），明文码在运营手里。
+     判真伪在这里，落账/防重用交给 Game.redeem（它负责存档）。
+     没有 crypto.subtle 的老 webview 用 fnv 兵底表，同样能兑。 */
+  function normCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function fnv1a(s) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+  function sha256hex(s) {
+    var c = global.crypto;
+    if (!c || !c.subtle || !global.TextEncoder) return Promise.resolve(null);
+    return c.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (d) {
+      var b = new Uint8Array(d), out = '';
+      for (var i = 0; i < b.length; i++) out += ('0' + b[i].toString(16)).slice(-2);
+      return out;
+    }).catch(function () { return null; });
+  }
+  function codeTip(txt, cls) {
+    var t = $('codeTip');
+    if (!t) return;
+    t.textContent = txt;
+    t.className = 'set-stat' + (cls ? ' ' + cls : '');
+  }
+  function doRedeem() {
+    var inp = $('codeIn');
+    if (!inp) return;
+    var n = normCode(inp.value);
+    if (n.length < 6) { codeTip('兑换码太短了，再核一下', 'bad'); return; }
+    var C = global.CODES || { sha: [], fnv: [], gift: 50000 };
+    sha256hex(n).then(function (h) {
+      var okSha = h && C.sha && C.sha.indexOf(h) >= 0;
+      var okFnv = !h && C.fnv && C.fnv.indexOf(fnv1a(n)) >= 0;
+      if (!okSha && !okFnv) {
+        codeTip('这个码不对，检查一下大小写以外有没有多字', 'bad');
+        try { SFX.sfx('wrong'); } catch (e) {}
+        return;
+      }
+      var key = h || ('fnv:' + fnv1a(n));
+      var r = G.redeem ? G.redeem(key) : { ok: false, why: 'noapi' };
+      if (!r.ok) {
+        codeTip(r.why === 'used' ? '这个码已经领过了' : '兑换失败，稍后再试', 'bad');
+        return;
+      }
+      inp.value = '';
+      codeTip('兑换成功，+¥' + r.gift.toLocaleString(), 'ok');
+      try { SFX.sfx('cashier', 300); } catch (e) {}
+      try { float('兑换码 +¥' + r.gift, '#ffd47e', 0.5, 0.4); } catch (e) {}
+      try { paintSetStat(); refreshHome(); refreshHud(); } catch (e) {}
+    });
+  }
+
+  function paintSetStat() {    var el = $('setStat');
     if (!el) return;
     var S = G.S || {};
     var dexN = 0;
@@ -2176,6 +2720,10 @@
     var fb = $('fxBtn');
     if (fb) fb.addEventListener('click', function (ev) { ev.stopPropagation(); cycleFx(); });
     applyFx((G.fx && G.fx()) || 'full');
+    // 画面提示开关
+    var bb = $('bubBtn');
+    if (bb) bb.addEventListener('click', function (ev) { ev.stopPropagation(); toggleBub(); });
+    applyBub();
 
     // ---- 家
     $('btnGo').addEventListener('click', function () { G.goPick(); });
@@ -2187,6 +2735,10 @@
     $('btnSet').addEventListener('click', function () { paintSetStat(); showPhase('set'); });
     $('setBack').addEventListener('click', function () { showPhase('home'); });
     if ($('setWipe')) $('setWipe').addEventListener('click', function () { wipeSave($('setWipe')); });
+    if ($('codeBtn')) $('codeBtn').addEventListener('click', doRedeem);
+    if ($('codeIn')) $('codeIn').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); doRedeem(); }
+    });
     $('upBack').addEventListener('click', function () { showPhase('home'); });
     $('boardBack').addEventListener('click', function () { showPhase('home'); });
     $('boardReset').addEventListener('click', function () { wipeSave($('boardReset')); });
@@ -2210,33 +2762,43 @@
       $('mini').addEventListener('pointerdown', function (e) { e.preventDefault(); miniHit(); });
     }
 
-    // ---- 菜架（只摆已解锁的菜；菜多了横向滞动）
-    var shelf = $('shelf');
-    shelf.innerHTML = '';
-    var pool = G.dishPool ? G.dishPool() : G.DISHES;
-    pool.forEach(function (d) {
-      var gi = G.DISHES.indexOf(d);
-      var b = document.createElement('button');
-      b.className = 'dish';
-      b.setAttribute('data-dish', d.id);
-      b.innerHTML = dishIco(d) +
-        '<span class="d-col"><span class="d-name">' + d.name + '</span>' +
-        '<span class="d-price">¥' + d.base + '</span></span>' +
-        '<span class="d-tip">' + (d.tip || '') + '</span>';
-      b.addEventListener('click', function () { G.startDish(gi); });
-      shelf.appendChild(b);
-    });
-    // 下一道还没解锁的菜单：给个念想
-    var locked = G.DISHES.filter(function (d) { return (d.unlock || 0) > (G.S.day || 1); })[0];
-    if (locked) {
-      var lb = document.createElement('button');
-      lb.className = 'dish locked';
-      lb.setAttribute('data-dish', 'lock');
-      lb.innerHTML = dishIco(locked) + '<span class="d-col"><span class="d-name">' + locked.name +
-        '</span><span class="d-price">第 ' + locked.unlock + ' 天</span></span><span class="d-tip">口碑到就能卖</span>';
-      lb.disabled = true;
-      shelf.appendChild(lb);
-    }
+    /* ---- 菜架（只摆已解锁的菜；菜多了横向滞动）
+       以前这段只在启动时跑一次，于是第 2 天解锁的臭豆腐/炒面不在架上，
+       顾客却按 dishPool() 点了臭豆腐 → 玩家根本做不了，只能干等。
+       现在抽成 paintShelf()，每晚支摊时重画。 */
+    paintShelf = function () {
+      var shelf = $('shelf');
+      if (!shelf) return;
+      shelf.innerHTML = '';
+      var pool = G.dishPool ? G.dishPool() : G.DISHES;
+      pool.forEach(function (d) {
+        var gi = G.DISHES.indexOf(d);
+        var b = document.createElement('button');
+        b.className = 'dish';
+        b.setAttribute('data-dish', d.id);
+        b.innerHTML = dishIco(d) +
+          '<span class="d-col"><span class="d-name">' + d.name + '</span>' +
+          '<span class="d-price">¥' + d.base + '</span></span>' +
+          '<span class="d-tip">' + (d.tip || '') + '</span>';
+        b.addEventListener('click', function () { (G.tapDish || G.startDish)(gi); });
+        shelf.appendChild(b);
+      });
+      // 下一道还没解锁的菜单：给个念想
+      var locked = G.DISHES.filter(function (d) { return (d.unlock || 0) > (G.S.day || 1); })[0];
+      if (locked) {
+        var lb = document.createElement('button');
+        lb.className = 'dish locked';
+        lb.setAttribute('data-dish', 'lock');
+        lb.innerHTML = dishIco(locked) + '<span class="d-col"><span class="d-name">' + locked.name +
+          '</span><span class="d-price">第 ' + locked.unlock + ' 天</span></span><span class="d-tip">口碑到就能卖</span>';
+        lb.disabled = true;
+        shelf.appendChild(lb);
+      }
+    };
+    paintShelf();
+
+    // ---- 备菜台（选料 → 切菜）
+    bindPrep();
 
     // ---- 火
     Array.prototype.forEach.call($('heatRow').children, function (b) {
@@ -2249,7 +2811,32 @@
       sr.addEventListener('click', function (e) {
         var b = e.target.closest ? e.target.closest('.season-btn') : null;
         if (!b) return;
+        if (sr._lpUntil && Date.now() < sr._lpUntil) return;   // 刚长按撤过，那一下不要再补一勺
         G.addSeason(b.getAttribute('data-k'));
+      });
+      /* 撒料只能 3 次、又不能撤 → 「多辣·加蛋」这单误按一下葱就锁死成 ×0.59。
+         现在：点计数条撤最近一勺，或用长按撤指定那一罐。 */
+      var cap1 = $('seasonCap');
+      if (cap1) {
+        cap1.style.cursor = 'pointer';
+        cap1.title = '点一下撤掉最近一勺';
+        cap1.addEventListener('click', function (e) {
+          e.stopPropagation();
+          G.undoSeason();
+        });
+      }
+      var lpTimer = null;
+      [].forEach.call(sr.querySelectorAll('.season-btn'), function (b) {
+        b.addEventListener('pointerdown', function () {
+          var k = b.getAttribute('data-k');
+          clearTimeout(lpTimer);
+          lpTimer = setTimeout(function () {
+            if (G.undoSeason(k)) sr._lpUntil = Date.now() + 600;
+          }, 420);
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+          b.addEventListener(ev, function () { clearTimeout(lpTimer); });
+        });
       });
     })();
     // 一个按钮三种身份：颠锅 / 刷锅 / 出锅（长按也走这里，避免手滑点到别处）
@@ -2405,9 +2992,15 @@
       }
       if (e.code === 'KeyE' && (p === 'serve' || p === 'alert')) G.plate();
       if (e.code === 'KeyP' && (p === 'serve' || p === 'alert')) G.holdPack(true);
-      if (e.code === 'Digit1' && (p === 'serve' || p === 'alert')) G.startDish(0);
-      if (e.code === 'Digit2' && (p === 'serve' || p === 'alert')) G.startDish(1);
-      if (e.code === 'Digit3' && (p === 'serve' || p === 'alert')) G.startDish(2);
+      var pd = (G.tapDish || G.startDish);
+      if (e.code === 'Digit1' && (p === 'serve' || p === 'alert')) pd(0);
+      if (e.code === 'Digit2' && (p === 'serve' || p === 'alert')) pd(1);
+      if (e.code === 'Digit3' && (p === 'serve' || p === 'alert')) pd(2);
+      /* 备菜台开着时，空格 = 切一刀（手机上点「切」，键盘上不用找鼠标） */
+      if (e.code === 'Space' && G.prepState && G.prepState()) {
+        var pst = G.prepState();
+        if (pst && pst.step === 'work') { e.preventDefault(); G.prepCut(); }
+      }
     });
     document.addEventListener('keyup', function (e) {
       if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { G.holdRide(false); G.sprint(false); }
@@ -2568,11 +3161,16 @@
     __tut: function () {
       var st = TUT[tutI] || null;
       return { i: tutI, n: TUT.length, active: tutActive, scr: tutScreen(), phase: lastPhase,
-        sel: st ? (st.sel || '') : '', spot: tutSpotInfo, hl: tutHL ? (tutHL.id || tutHL.className) : null };
+        sel: tutSelNow || (st ? (st.sel || '') : ''), spot: tutSpotInfo,
+        hl: tutHL ? (tutHL.id ? '#' + tutHL.id : '.' + String(tutHL.className).replace(/\s+/g, '.')) : null,
+        text: (($('tutText') || {}).textContent) || '',
+        dish: tutHL ? (tutHL.getAttribute('data-dish') || null) : null };
     },
     setupTick: setupTick, serveTick: serveTick, beatHit: beatHit, heatChanged: heatChanged,
     showWin: showWin, countTo: countTo,
-    float: float, burst: burst, coins: coins, shake: shake, cashPile: cashPile, clearCash: clearCash, applyFx: applyFx, cycleFx: cycleFx,
+    float: float, burst: burst, coins: coins, shake: shake, cashPile: cashPile, clearCash: clearCash, applyFx: applyFx, cycleFx: cycleFx, applyBub: applyBub, toggleBub: toggleBub,
+    /* 桌上还没收的零钱：教程“点右下👉收钱”那一步靠它判定真收进去了（不收就白干） */
+    cashNow: function () { return cashSum; },
     comboBoom: comboBoom, seize: seize, LANE: LANE, upFx: upFx,
     tutStart: tutStart, tutTick: tutTick, tutIsOn: tutIsOn,
     /* 一次性提示：QA 可直接调（tipOnce 自带去重，看过就不再弹） */

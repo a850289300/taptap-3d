@@ -1,3 +1,5 @@
+> **[已过时] 本文是 2026-11-27 的快照，菜名/文件名/系统名多处已作废。当前资源口径看 [RESOURCE-STATUS.md](RESOURCE-STATUS.md)。**
+
 # 素材生成清单（走 Maker 生图/生音频）
 
 生成环境：把 Cindy 工作目录切到 `D:/taptap/夜市暴富模拟器：一口铁锅赚百万`（已绑定 Maker 项目 8c5d26b7 / m_4owf），

@@ -1,3 +1,5 @@
+
+/* src/art.js */
 /* src/art.js */
 /* art.js — 低多边形美术库（全程序化，无外部资源）
 - 设计口径：少色相、高饱和、明度分层；夜市要亮，靠灯 + 发光招牌 + 地面光池，不靠拉高曝光。
@@ -9,13 +11,13 @@
   if (!T) return;
 
   var C = {
-    woodA: 0xc07a34, woodB: 0x8f5324, woodC: 0xe0a05a, woodDeep: 0x6b4423,
-    metal: 0xaab4bf, metalDark: 0x6f7a86, chrome: 0xe3eaf0,
-    cream: 0xf7ecd7, paper: 0xfff4e2,
-    red: 0xd8432a, redDark: 0x8d2415, orange: 0xef8b3c, gold: 0xf0b429,
-    teal: 0x2f6473, blue: 0x35618f, green: 0x6aa84f, leaf: 0x5f9c56,
+    woodA: 0xb1783f, woodB: 0x8a5532, woodC: 0xc79a63, woodDeep: 0x6b4423,
+    metal: 0xaab4bf, metalDark: 0x6f7a86, chrome: 0xd6dde4,
+    cream: 0xeadfc8, paper: 0xefdfc6,
+    red: 0xc04a34, redDark: 0x7d2a1d, orange: 0xdd8848, gold: 0xdfab3c,
+    teal: 0x366a77, blue: 0x3a6389, green: 0x6f9a5c, leaf: 0x649259,
     asphalt: 0x5b6069, asphalt2: 0x4b5058, curb: 0xa39c92, walk: 0x8b857b, walk2: 0x7a746b,
-    wallA: 0xe6d3b6, wallB: 0xd0b294, wallC: 0xc9a97f, brick: 0xb07a55,
+    wallA: 0xcdc3b4, wallB: 0xb9ab9c, wallC: 0xa9a08f, brick: 0xa3795c,
     night: 0x35507d, nightDeep: 0x243a5c,
     skinA: 0xe8b98f, skinB: 0xd9a072, skinC: 0xc98a5e,
     hair: 0x2c2320, hair2: 0x1f1a17
@@ -153,17 +155,17 @@
     var r = cv(256, 256);
     r.x.fillStyle = '#3f444d'; r.x.fillRect(0, 0, 256, 256);
     // 细颗粒（大中小三层，远看才有“路面”的颗粒感而不是一块纯色）
-    for (var i = 0; i < 5200; i++) {
-      var v = 46 + Math.random() * 40;
-      r.x.fillStyle = 'rgba(' + (v | 0) + ',' + ((v + 4) | 0) + ',' + ((v + 11) | 0) + ',' + (0.04 + Math.random() * 0.15) + ')';
+    for (var i = 0; i < 900; i++) {
+      var v = 62 + Math.random() * 26;
+      r.x.fillStyle = 'rgba(' + (v | 0) + ',' + ((v + 4) | 0) + ',' + ((v + 11) | 0) + ',' + (0.02 + Math.random() * 0.05) + ')';
       r.x.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2.4, 1 + Math.random() * 2.4);
     }
-    for (var i2 = 0; i2 < 260; i2++) {   // 石子高光
+    for (var i2 = 0; i2 < 60; i2++) {   // 石子高光
       r.x.fillStyle = 'rgba(' + (120 + Math.random() * 50 | 0) + ',' + (120 + Math.random() * 46 | 0) + ',' + (126 + Math.random() * 40 | 0) + ',' + (0.10 + Math.random() * 0.16) + ')';
       r.x.fillRect(Math.random() * 256, Math.random() * 256, 1, 1);
     }
-    // 沥青修补块：软边深色不规则斑（离四边留 18px，不跨边界）
-    for (var pt = 0; pt < 3; pt++) {
+    // 画风 A：不做沥青修补块与油渍（干净柏油）
+    for (var pt = 0; pt < 0; pt++) {
       var cx = 40 + Math.random() * 176, cy = 40 + Math.random() * 176;
       var rad = 18 + Math.random() * 26;
       var pg = r.x.createRadialGradient(cx, cy, rad * 0.25, cx, cy, rad);
@@ -180,8 +182,8 @@
       }
       r.x.closePath(); r.x.fill();
     }
-    // 油渍：夜宵街的地面不可能干净（软边、低透，重复时看不出周期）
-    for (var ol = 0; ol < 7; ol++) {
+    // 画风 A：不做油渍
+    for (var ol = 0; ol < 0; ol++) {
       var ox = 20 + Math.random() * 216, oy = 20 + Math.random() * 216, orr = 8 + Math.random() * 22;
       var og = r.x.createRadialGradient(ox, oy, 0, ox, oy, orr);
       og.addColorStop(0, 'rgba(14,12,10,.30)');
@@ -191,16 +193,17 @@
       r.x.beginPath(); r.x.arc(ox, oy, orr, 0, 7); r.x.fill();
     }
     // 裂缝：主裂 + 两条细裂
-    r.x.strokeStyle = 'rgba(38,40,46,.42)'; r.x.lineWidth = 1.4;
-    for (var k = 0; k < 5; k++) {
+    // 画风 A：柏油只留极淡的斑驳，不做斑块裂纹
+    r.x.strokeStyle = 'rgba(64,68,80,.10)'; r.x.lineWidth = 1.4;
+    for (var k = 0; k < 2; k++) {
       r.x.beginPath();
       var x = Math.random() * 256, y = Math.random() * 256;
       r.x.moveTo(x, y);
       for (var s = 0; s < 5; s++) { x += (Math.random() - .5) * 46; y += (Math.random() - .5) * 46; r.x.lineTo(x, y); }
       r.x.stroke();
     }
-    r.x.strokeStyle = 'rgba(46,48,54,.26)'; r.x.lineWidth = 0.7;
-    for (var k2 = 0; k2 < 7; k2++) {
+    r.x.strokeStyle = 'rgba(70,74,88,.08)'; r.x.lineWidth = 0.7;
+    for (var k2 = 0; k2 < 2; k2++) {
       r.x.beginPath();
       var x2 = Math.random() * 256, y2 = Math.random() * 256;
       r.x.moveTo(x2, y2);
@@ -212,12 +215,13 @@
     // 灰泥墙面：大颗粒噪点 + 长年水渍，低多边形墙面靠它才不像纸板
     var pw = cv(256, 256);
     pw.x.fillStyle = '#efe4d0'; pw.x.fillRect(0, 0, 256, 256);
-    for (var p1 = 0; p1 < 5200; p1++) {
-      var vv = 200 + Math.random() * 46;
-      pw.x.fillStyle = 'rgba(' + (vv | 0) + ',' + ((vv - 6) | 0) + ',' + ((vv - 18) | 0) + ',' + (0.05 + Math.random() * 0.14) + ')';
+    for (var p1 = 0; p1 < 420; p1++) {
+      var vv = 232 + Math.random() * 20;
+      pw.x.fillStyle = 'rgba(' + (vv | 0) + ',' + ((vv - 4) | 0) + ',' + ((vv - 12) | 0) + ',' + (0.03 + Math.random() * 0.05) + ')';
       pw.x.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3, 1 + Math.random() * 3);
     }
-    for (var p2 = 0; p2 < 16; p2++) {
+    // 画风 A：不做水渍长痕
+    for (var p2 = 0; p2 < 0; p2++) {
       var gx = Math.random() * 256, gy = Math.random() * 100;
       var gr = pw.x.createLinearGradient(gx, gy, gx, gy + 40 + Math.random() * 90);
       gr.addColorStop(0, 'rgba(120,104,80,.16)');
@@ -227,8 +231,9 @@
     }
     TX.plaster = tex(pw.c, 1, 1);
     // 灰泥细裂纹（画在墙面贴图上，不增加任何 draw call）
-    pw.x.strokeStyle = 'rgba(140,124,98,.22)'; pw.x.lineWidth = 0.8;
-    for (var ck = 0; ck < 5; ck++) {
+    // 画风 A：不做灰泥细裂纹
+    pw.x.strokeStyle = 'rgba(140,124,98,.08)'; pw.x.lineWidth = 0.8;
+    for (var ck = 0; ck < 0; ck++) {
       pw.x.beginPath();
       var cx2 = Math.random() * 256, cy2 = Math.random() * 256;
       pw.x.moveTo(cx2, cy2);
@@ -250,22 +255,17 @@
         // 倒角：上亮下暗，砖才有厚度
         bk.x.fillStyle = 'rgba(255,240,220,.16)'; bk.x.fillRect(bx, by, bwd, 1.6);
         bk.x.fillStyle = 'rgba(40,26,18,.20)'; bk.x.fillRect(bx, by + bht - 2, bwd, 2);
-        // 随机缺角（掉渣的旧砖）
-        if (Math.random() < 0.16) {
-          bk.x.fillStyle = 'rgba(52,38,28,.5)';
-          bk.x.fillRect(bx + bwd - 6, by + bht - 6, 5, 5);
-        }
       }
     }
-    for (var bn = 0; bn < 1400; bn++) {
-      bk.x.fillStyle = 'rgba(60,46,36,' + (0.03 + Math.random() * 0.09) + ')';
+    // 画风 A：砖面只留极淡的统一颗粒，不做缺角、不做水渍
+    for (var bn = 0; bn < 180; bn++) {
+      bk.x.fillStyle = 'rgba(255,246,232,' + (0.02 + Math.random() * 0.03) + ')';
       bk.x.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 2);
     }
-    // 水渍：从砖缝往下晕开的一小段
-    for (var ws = 0; ws < 10; ws++) {
+    for (var ws = 0; ws < 2; ws++) {
       var wx = Math.random() * 250, wy = Math.random() * 200;
       var wg = bk.x.createLinearGradient(wx, wy, wx, wy + 30 + Math.random() * 40);
-      wg.addColorStop(0, 'rgba(64,58,44,.22)');
+      wg.addColorStop(0, 'rgba(64,58,44,.07)');
       wg.addColorStop(1, 'rgba(64,58,44,0)');
       bk.x.fillStyle = wg;
       bk.x.fillRect(wx, wy, 3 + Math.random() * 10, 30 + Math.random() * 40);
@@ -282,16 +282,16 @@
       sg.addColorStop(1, 'rgba(255,255,255,.08)');
       sh.x.fillStyle = sg; sh.x.fillRect(0, sy, 256, 16);
     }
-    // 竖向锈迹（从波纹凹槽往下流）
-    for (var ru = 0; ru < 54; ru++) {
+    // 画风 A：只留极淡的竖向色差，不做锈迹
+    for (var ru = 0; ru < 6; ru++) {
       var rx2 = Math.random() * 256;
-      sh.x.fillStyle = 'rgba(150,96,52,' + (0.05 + Math.random() * 0.15) + ')';
+      sh.x.fillStyle = 'rgba(150,120,90,' + (0.03 + Math.random() * 0.05) + ')';
       sh.x.fillRect(rx2, Math.random() * 256, 1 + Math.random() * 3, 8 + Math.random() * 60);
     }
     // 锈下摆：门底一道沉重的褐色渐变
     var rg = sh.x.createLinearGradient(0, 200, 0, 256);
     rg.addColorStop(0, 'rgba(126,78,42,0)');
-    rg.addColorStop(1, 'rgba(126,78,42,.42)');
+    rg.addColorStop(1, 'rgba(126,78,42,.16)');
     sh.x.fillStyle = rg; sh.x.fillRect(0, 200, 256, 56);
     // 门底缝（阴影）
     sh.x.fillStyle = 'rgba(24,24,28,.55)'; sh.x.fillRect(0, 252, 256, 4);
@@ -300,15 +300,7 @@
       sh.x.fillStyle = 'rgba(60,62,70,.5)';
       sh.x.beginPath(); sh.x.arc(24 + bo * 66, 26, 2.4, 0, 7); sh.x.fill();
     }
-    // 撕了一半的小广告
-    for (var ad = 0; ad < 3; ad++) {
-      var ax = 40 + Math.random() * 170, ay = 70 + Math.random() * 120;
-      var aw = 22 + Math.random() * 26, ah = 16 + Math.random() * 20;
-      sh.x.fillStyle = 'rgba(246,238,220,' + (0.5 + Math.random() * 0.3) + ')';
-      sh.x.fillRect(ax, ay, aw, ah);
-      sh.x.fillStyle = 'rgba(120,90,70,.5)';
-      for (var ln = 0; ln < 3; ln++) sh.x.fillRect(ax + 3, ay + 4 + ln * 5, aw - 6 - Math.random() * 6, 1.6);
-    }
+    // 画风 A：卷帘门不加小广告（干净）
     TX.shutter = tex(sh.c, 1, 1);
 
     // 人行道石板（256²：缝 + 单块色差 + 磨损 + 口香糖点 + 湿痕）
@@ -328,22 +320,10 @@
     pv.x.strokeStyle = 'rgba(70,66,58,.55)'; pv.x.lineWidth = 3;
     pv.x.strokeRect(0, 0, 256, 256);
     pv.x.beginPath(); pv.x.moveTo(128, 0); pv.x.lineTo(128, 256); pv.x.moveTo(0, 128); pv.x.lineTo(256, 128); pv.x.stroke();
-    for (var pn = 0; pn < 2600; pn++) {
-      pv.x.fillStyle = 'rgba(60,56,50,' + (0.03 + Math.random() * 0.09) + ')';
+    // 画风 A：石板只留极淡颗粒，不做污点与湿痕
+    for (var pn = 0; pn < 260; pn++) {
+      pv.x.fillStyle = 'rgba(255,252,244,' + (0.02 + Math.random() * 0.04) + ')';
       pv.x.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3, 1 + Math.random() * 3);
-    }
-    // 口香糖/污点：深色小团
-    for (var gm = 0; gm < 26; gm++) {
-      pv.x.fillStyle = 'rgba(48,44,40,' + (0.24 + Math.random() * 0.3) + ')';
-      pv.x.beginPath(); pv.x.arc(Math.random() * 256, Math.random() * 256, 1.4 + Math.random() * 2.6, 0, 7); pv.x.fill();
-    }
-    // 湿痕：软边暗斑（夜市地面常年黏）
-    for (var wt = 0; wt < 5; wt++) {
-      var wx2 = 30 + Math.random() * 196, wy2 = 30 + Math.random() * 196, wr = 14 + Math.random() * 26;
-      var wgd = pv.x.createRadialGradient(wx2, wy2, 0, wx2, wy2, wr);
-      wgd.addColorStop(0, 'rgba(58,54,48,.22)');
-      wgd.addColorStop(1, 'rgba(58,54,48,0)');
-      pv.x.fillStyle = wgd; pv.x.beginPath(); pv.x.arc(wx2, wy2, wr, 0, 7); pv.x.fill();
     }
     TX.pave = tex(pv.c, 1, 1);
 
@@ -351,52 +331,35 @@
     // 木纹：256² + 年轮 + 结节 + 钉子 + 磨白的边（柜台就在镜头前，一笔都不能含糊）
     var w = cv(256, 256);
     var wbase = w.x.createLinearGradient(0, 0, 256, 256);
-    wbase.addColorStop(0, '#b9752d');
-    wbase.addColorStop(0.5, '#ad6a26');
-    wbase.addColorStop(1, '#b97a34');
+    wbase.addColorStop(0, '#a8763f');
+    wbase.addColorStop(0.5, '#9d6b3a');
+    wbase.addColorStop(1, '#a87a44');
     w.x.fillStyle = wbase; w.x.fillRect(0, 0, 256, 256);
-    for (var j = 0; j < 16; j++) {
-      var dark = Math.random() < 0.72;
+    // 画风 A：木板缝——干净但要有结构，不然大块木面看起来像塑料
+    for (var pk = 0; pk < 4; pk++) {
+      var py = pk * 64;
+      w.x.fillStyle = 'rgba(62,36,16,.58)'; w.x.fillRect(0, py, 256, 2.2);
+      w.x.fillStyle = 'rgba(255,230,190,.22)'; w.x.fillRect(0, py + 2.2, 256, 1.4);
+    }
+    // 画风 A：只留几道极淡的直纹（不做年轮、不做结节、不做钉子、不做磨损）
+    for (var j = 0; j < 6; j++) {
+      var dark = Math.random() < 0.6;
       w.x.strokeStyle = dark
-        ? 'rgba(' + (66 + Math.random() * 34) + ',' + (34 + Math.random() * 22) + ',10,' + (0.12 + Math.random() * 0.26) + ')'
-        : 'rgba(' + (214 + Math.random() * 34) + ',' + (160 + Math.random() * 30) + ',96,' + (0.06 + Math.random() * 0.14) + ')';
-      w.x.lineWidth = 1.6 + Math.random() * 3.4;
+        ? 'rgba(120,66,26,' + (0.05 + Math.random() * 0.07) + ')'
+        : 'rgba(230,180,120,' + (0.03 + Math.random() * 0.04) + ')';
+      w.x.lineWidth = 1.4 + Math.random() * 2.0;
       w.x.beginPath();
       var yy = Math.random() * 256;
       w.x.moveTo(0, yy);
-      w.x.bezierCurveTo(84, yy + (Math.random() - .5) * 14, 172, yy + (Math.random() - .5) * 14, 256, yy + (Math.random() - .5) * 8);
+      w.x.bezierCurveTo(84, yy + (Math.random() - .5) * 8, 172, yy + (Math.random() - .5) * 8, 256, yy + (Math.random() - .5) * 5);
       w.x.stroke();
-    }
-    // 木结：几圈同心椭圆
-    for (var kn = 0; kn < 3; kn++) {
-      var kx = 30 + Math.random() * 196, ky = 30 + Math.random() * 196;
-      for (var kc = 0; kc < 4; kc++) {
-        w.x.strokeStyle = 'rgba(74,38,12,' + (0.28 - kc * 0.06) + ')';
-        w.x.lineWidth = 1.1;
-        w.x.beginPath(); w.x.ellipse(kx, ky, 5 + kc * 3.4, 2.6 + kc * 2.2, 0.2, 0, 7); w.x.stroke();
-      }
-      w.x.fillStyle = 'rgba(70,34,10,.5)';
-      w.x.beginPath(); w.x.ellipse(kx, ky, 3.2, 1.8, 0.2, 0, 7); w.x.fill();
-    }
-    // 钉子
-    for (var nl = 0; nl < 6; nl++) {
-      w.x.fillStyle = 'rgba(60,60,64,.55)';
-      w.x.beginPath(); w.x.arc(Math.random() * 256, Math.random() * 256, 1.6, 0, 7); w.x.fill();
-    }
-    // 磨损高光（被手臂蹭亮的那一片）
-    for (var hn = 0; hn < 4; hn++) {
-      var hx = Math.random() * 256, hy = Math.random() * 256, hr = 18 + Math.random() * 40;
-      var hg = w.x.createRadialGradient(hx, hy, 0, hx, hy, hr);
-      hg.addColorStop(0, 'rgba(255,226,170,.16)');
-      hg.addColorStop(1, 'rgba(255,226,170,0)');
-      w.x.fillStyle = hg; w.x.beginPath(); w.x.arc(hx, hy, hr, 0, 7); w.x.fill();
     }
     TX.wood = tex(w.c, 1, 1);
 
     // 雨棚条纹
     var st = cv(64, 64);
-    st.x.fillStyle = '#f7ecd7'; st.x.fillRect(0, 0, 64, 64);
-    st.x.fillStyle = '#d8432a'; st.x.fillRect(0, 0, 32, 64);
+    st.x.fillStyle = '#e8dcc4'; st.x.fillRect(0, 0, 64, 64);
+    st.x.fillStyle = '#c1553c'; st.x.fillRect(0, 0, 32, 64);
     TX.stripe = tex(st.c, 3, 1);
 
     // 光斑（软）
@@ -434,6 +397,34 @@
     }
     TX.tile = tex(tl.c, 2, 2);
   global.__TXGEN = (typeof performance !== 'undefined' ? performance.now() - __txT0 : 0);
+  })();
+
+  /* 手绘材质图（AI 画的无缝贴图，base64 内联）：有就用，没有就退回上面的程序化贴图。
+     重复次数 / 各向异性从程序化那张继承，材质里的 color 依旧当调色板用。 */
+  (function () {
+    // 画风 A（干净低多边形）：不使用脏污厚涂贴图，退回下面程序化的干净色块贴图。
+    // 想换回手绘脏风格时把 DIRTY_TEX 改回 true 即可。
+    var DIRTY_TEX = false;
+    if (!DIRTY_TEX) return;
+    var SRC = { road: 'road', plaster: 'plaster', shutter: 'shutter', stripe: 'stripe', wood: 'wood' };
+    var TEX = global.TEXTURES || {};
+    var n = 0;
+    for (var key in SRC) {
+      var uri = TEX[SRC[key]];
+      if (!uri || !TX[key]) continue;
+      var old = TX[key];
+      var t = new T.TextureLoader().load(uri);
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.repeat.copy(old.repeat);
+      t.center.copy(old.center);
+      t.anisotropy = Math.max(old.anisotropy || 4, 8);
+      setSRGB(t);
+      // 手绘图细节比程序化的噪点多，重复次数拉大一档，贴到近处才不糊
+      if (SRC[key] === 'wood') t.repeat.multiplyScalar(2);
+      TX[key] = t;
+      n++;
+    }
+    if (n) console.log('[tex] 手绘材质覆盖 ' + n + ' 张');
   })();
 
   var signCache = {};
@@ -487,34 +478,37 @@
     return m;
   }
   function flat(color, rough, extra) {
-    var o = { color: color, roughness: rough == null ? 0.82 : rough, flatShading: true };
+    // 画风 A：全体哑光——不许有金属反光、粗糙度不低于 0.85，免得出现亮面高光
+    var rr = rough == null ? 0.9 : rough;
+    if (rr < 0.85) rr = 0.85;
+    var o = { color: color, roughness: rr, metalness: 0, flatShading: true };
     if (extra) for (var k in extra) o[k] = extra[k];
     return mat(o);
   }
 
   var M = {
-    wood: mat({ map: TX.wood, color: 0xd6c7b2, roughness: 0.84 }),
-    wood2: mat({ map: TX.wood, color: 0xb98c5e, roughness: 0.8 }),
+    wood: mat({ map: TX.wood, color: 0xa8865f, roughness: 0.9 }),
+    wood2: mat({ map: TX.wood, color: 0x936f4c, roughness: 0.9 }),
     woodDeep: mat({ color: C.woodDeep, roughness: 0.85, flatShading: true }),
-    road: mat({ map: TX.road, color: 0x9aa6b4, roughness: 0.44, metalness: 0.22 }),
-    curb: mat({ color: C.curb, roughness: 0.88, flatShading: true }),
-    plaster: mat({ map: TX.plaster, color: 0xd8c9ac, roughness: 0.94 }),
-    plaster2: mat({ map: TX.plaster, color: 0xc7b191, roughness: 0.94 }),
-    plaster3: mat({ map: TX.plaster, color: 0xbfc6c1, roughness: 0.94 }),
-    brickT: mat({ map: TX.brick, color: 0xe0c3a6, roughness: 0.92 }),
-    shutterT: mat({ map: TX.shutter, color: 0xc3c8cd, roughness: 0.72, metalness: 0.28 }),
-    pave: mat({ map: TX.pave, color: 0xbdb8ad, roughness: 0.92 }),
+    road: mat({ map: TX.road, color: 0x7f8794, roughness: 0.9 }),
+    curb: mat({ map: TX.pave, color: 0xb3aa9c, roughness: 0.90 }),
+    plaster: mat({ map: TX.plaster, color: 0xa39d95, roughness: 0.94 }),
+    plaster2: mat({ map: TX.plaster, color: 0x948e86, roughness: 0.94 }),
+    plaster3: mat({ map: TX.plaster, color: 0x949ea6, roughness: 0.94 }),
+    brickT: mat({ map: TX.brick, color: 0xbfa78f, roughness: 0.92 }),
+    shutterT: mat({ map: TX.shutter, color: 0xb9c0c8, roughness: 0.9 }),
+    pave: mat({ map: TX.pave, color: 0xa9a49a, roughness: 0.92 }),
     walk: mat({ map: TX.tile, color: 0x9a948b, roughness: 0.9 }),
     stripe: mat({ map: TX.stripe, roughness: 0.86 }),
-    metal: mat({ map: null, color: C.chrome, roughness: 0.34, metalness: 0.55 }),
-    metalDark: mat({ color: C.metalDark, roughness: 0.6, metalness: 0.3 }),
-    iron: mat({ color: 0x4a4f57, roughness: 0.7, metalness: 0.25, flatShading: true }),
+    metal: mat({ map: null, color: C.chrome, roughness: 0.72, metalness: 0.1 }),
+    metalDark: mat({ color: C.metalDark, roughness: 0.8, metalness: 0.06 }),
+    iron: mat({ color: 0x4a4f57, roughness: 0.85, flatShading: true }),
     cream: flat(C.cream, 0.62),
     paper: flat(C.paper, 0.9),
     red: flat(C.red, 0.66),
     redDark: flat(C.redDark, 0.7),
     orange: flat(C.orange, 0.6),
-    gold: mat({ color: C.gold, roughness: 0.35, metalness: 0.5 }),
+    gold: mat({ color: C.gold, roughness: 0.8, metalness: 0.1 }),
     teal: flat(C.teal, 0.72),
     blue: flat(C.blue, 0.72),
     green: flat(C.green, 0.74),
@@ -905,13 +899,43 @@
       Math.round((skinHex & 255) * SKIN_TONE)
     ];
   }
+  var blushMatCache = null;
+  // 腿红：一块带径向渐变透明度的贴片，贴在颧骨上。这是“有血色”的关键，
+  // 纯色皮肤无论怎么调都还是橡皮。
+  function blushMat() {
+    if (blushMatCache) return blushMatCache;
+    var o = cv(128, 128), x = o.x;
+    var gd = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+    gd.addColorStop(0, 'rgba(214,96,72,0.46)');
+    gd.addColorStop(0.45, 'rgba(206,92,72,0.24)');
+    gd.addColorStop(1, 'rgba(200,90,70,0)');
+    x.fillStyle = gd; x.fillRect(0, 0, 128, 128);
+    blushMatCache = new T.MeshBasicMaterial({
+      map: tex(o.c), transparent: true, depthWrite: false, opacity: 0.85,
+      blending: T.NormalBlending, side: T.DoubleSide
+    });
+    return blushMatCache;
+  }
+
   function skinTexMat(skinHex) {
     if (skinMatCache[skinHex]) return skinMatCache[skinHex];
     var rgb3 = skinRGB(skinHex), rr = rgb3[0], gg = rgb3[1], bb = rgb3[2];
-    var o = cv(4, 4), x = o.x;
+    // 皮肤不再是一块纯色：叠加极低频的暖色起伏 + 细颗粒，去掉“橡皮人”塑料感。
+    // 低频是为了不成摩尔纹（高频条纹缩到屏幕上会变成一粒粒噪点）。
+    var o = cv(96, 96), x = o.x;
     x.fillStyle = 'rgb(' + rr + ',' + gg + ',' + bb + ')';
-    x.fillRect(0, 0, 4, 4);
-    var m = mat({ map: tex(o.c), color: 0xffffff, roughness: 0.76, flatShading: false });
+    x.fillRect(0, 0, 96, 96);
+    var warm = x.createLinearGradient(0, 0, 0, 96);
+    warm.addColorStop(0, 'rgba(255,226,196,0.14)');
+    warm.addColorStop(0.55, 'rgba(255,226,196,0.02)');
+    warm.addColorStop(1, 'rgba(120,64,44,0.12)');
+    x.fillStyle = warm; x.fillRect(0, 0, 96, 96);
+    for (var pi = 0; pi < 240; pi++) {
+      var px = (pi * 37) % 96, py = (pi * 61) % 96, pa = 0.014 + ((pi * 13) % 7) * 0.004;
+      x.fillStyle = (pi % 3) ? 'rgba(120,60,44,' + pa + ')' : 'rgba(255,240,220,' + pa + ')';
+      x.fillRect(px, py, 2, 2);
+    }
+    var m = mat({ map: tex(o.c), color: 0xffffff, roughness: 0.94, metalness: 0, flatShading: false });
     skinMatCache[skinHex] = m;
     return m;
   }
@@ -1014,11 +1038,21 @@
     x.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
     x.fillRect(0, 0, 256, 256);
 
-    // 细腻平纹布料质感
-    x.fillStyle = 'rgba(255,255,255,0.025)';
-    for (var sy = 0; sy < 256; sy += 3) x.fillRect(0, sy, 256, 1);
-    x.fillStyle = 'rgba(0,0,0,0.03)';
-    for (var sx = 0; sx < 256; sx += 3) x.fillRect(sx, 0, 1, 256);
+    // 细腻平纹布料质感：改用低频软褶，去掉 3px 细网格（缩到屏幕上就是一层噪点）
+    for (var fy = 0; fy < 256; fy += 22) {
+      var fg = x.createLinearGradient(0, fy, 0, fy + 22);
+      fg.addColorStop(0, 'rgba(255,255,255,0.038)');
+      fg.addColorStop(0.5, 'rgba(0,0,0,0.022)');
+      fg.addColorStop(1, 'rgba(255,255,255,0.038)');
+      x.fillStyle = fg; x.fillRect(0, fy, 256, 22);
+    }
+    for (var fx = 0; fx < 256; fx += 34) {
+      var fv = x.createLinearGradient(fx, 0, fx + 34, 0);
+      fv.addColorStop(0, 'rgba(0,0,0,0.018)');
+      fv.addColorStop(0.5, 'rgba(255,255,255,0.022)');
+      fv.addColorStop(1, 'rgba(0,0,0,0.018)');
+      x.fillStyle = fv; x.fillRect(fx, 0, 34, 256);
+    }
 
     // 烘培自然衣物明暗褶皱（领口下暗影 + 腰侧软褶）
     var topSh = x.createLinearGradient(0, 0, 0, 48);
@@ -1048,10 +1082,8 @@
       x.beginPath(); x.moveTo(110, 0); x.lineTo(146, 0); x.lineTo(138, 256); x.lineTo(118, 256); x.closePath(); x.fill();
       x.fillStyle = 'rgba(18,14,12,0.34)';
       x.fillRect(108, 0, 4, 256); x.fillRect(144, 0, 4, 256);
-      x.strokeStyle = 'rgba(0,0,0,0.22)'; x.lineWidth = 2;
-      x.strokeRect(74, 118, 26, 28); x.strokeRect(156, 118, 26, 28);
-      x.fillStyle = 'rgba(0,0,0,0.16)';
-      x.fillRect(74, 118, 26, 7); x.fillRect(156, 118, 26, 7);
+      x.strokeStyle = 'rgba(0,0,0,0.055)'; x.lineWidth = 1.6;
+      x.strokeRect(76, 120, 22, 24); x.strokeRect(158, 120, 22, 24);
     } else if (style === 'stripe') {
       x.fillStyle = 'rgba(255,248,236,0.20)';
       for (var st = 28; st < 232; st += 32) x.fillRect(0, st, 256, 6);
@@ -1082,7 +1114,691 @@
   var shoePool = ['sneaker', 'sneaker', 'slipper', 'slipper', 'slipper', 'boot'];
   var holdPool = ['phone', 'phone', 'bowl', 'bowl', 'bag', null, null];
 
+  /* ===================== 精细人物 v2 =====================
+     旧版三处硬伤：头占身高 1/5（玩具比例）、四肢等粗直筒、衣服是贴图套筒。
+     v2：躯干/四肢/鞋全部用「超椭圆截面放样」出真实轮廓（肩宽→胸→腰→下摆），
+     头骨在球体上做下颌收窄+頬骨外扩，五官改成真几何（眼球/眼睑/眉/嘴），不再烘培脸贴图。
+     关节挂点契约不变（legs/knees/arms/elbows/head），动画代码一行不用改。
+     整人 ~3k 三角面，合批后 draw call 与 v1 持平。 */
+  /* 超椭圆截面放样：sections = [{y,w,d?,cx?,cz?,v?}]，y 必须递增
+     pow=2 正椭圆，越大越方：躯干 2.6 / 四肢 2.05 / 鞋 2.9 */
+  function loftGeo(sections, seg, pow) {
+    var n = sections.length, S = Math.max(6, seg | 0), p = 2 / (pow || 2.5);
+    var pos = [], uv = [], idx = [], i, j;
+    for (i = 0; i < n; i++) {
+      var sc = sections[i], wr = sc.w, dr = sc.d == null ? sc.w : sc.d;
+      for (j = 0; j <= S; j++) {
+        var t = j / S * Math.PI * 2, ct = Math.cos(t), st = Math.sin(t);
+        pos.push((sc.cx || 0) + wr * Math.sign(ct) * Math.pow(Math.abs(ct), p),
+          sc.y,
+          (sc.cz || 0) + dr * Math.sign(st) * Math.pow(Math.abs(st), p));
+        uv.push(j / S, sc.v == null ? i / (n - 1) : sc.v);
+      }
+    }
+    for (i = 0; i < n - 1; i++) {
+      for (j = 0; j < S; j++) {
+        var a = i * (S + 1) + j, b = a + 1, c = (i + 1) * (S + 1) + j, d2 = c + 1;
+        idx.push(a, c, b, b, c, d2);          // 外法线朝外（反了整个人会变成黑剪影）
+      }
+    }
+    var bot = pos.length / 3, top = bot + 1, last = sections[n - 1];
+    pos.push(sections[0].cx || 0, sections[0].y, sections[0].cz || 0); uv.push(0.5, 0);
+    pos.push(last.cx || 0, last.y, last.cz || 0); uv.push(0.5, 1);
+    var base = (n - 1) * (S + 1);
+    for (j = 0; j < S; j++) {
+      idx.push(bot, j, j + 1);              // 底盖朝 -y
+      idx.push(top, base + j + 1, base + j); // 顶盖朝 +y
+    }
+    var g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  }
+
+  /* 头骨：球体变形——下颌收窄、頬骨外扩、后脑压平、下巴前迎。
+     R 是「头高的一半」；XS/ZR 把球压成真人头围比例（宽 0.72R / 厚 0.88R）。 */
+  /* 头型轮廓表：t = y/R（-1 下巴 → 1 头顶），返回该高度的半宽 / 半厚倍率。
+     球体自己会收紧极点，所以这里给的是“最终轮廓”——下巴不再是尖点，
+     頬骨略外扩、后脑更圆、面部略平。 */
+  var HEAD_W = [[-1, 0.34], [-0.85, 0.55], [-0.62, 0.74], [-0.35, 0.92], [-0.05, 1.0],
+                [0.35, 0.99], [0.70, 0.93], [0.90, 0.80], [1, 0.10]];
+  var HEAD_D = [[-1, 0.36], [-0.85, 0.62], [-0.62, 0.82], [-0.35, 0.95], [-0.05, 1.0],
+                [0.35, 0.99], [0.70, 0.95], [0.90, 0.85], [1, 0.12]];
+  function headTab(tab, t) {
+    t = Math.max(-1, Math.min(1, t));
+    for (var i = 0; i < tab.length - 1; i++) {
+      if (t <= tab[i + 1][0]) {
+        var a = tab[i], b = tab[i + 1];
+        var k = (t - a[0]) / (b[0] - a[0] || 1);
+        return a[1] + (b[1] - a[1]) * k;
+      }
+    }
+    return tab[tab.length - 1][1];
+  }
+  /* 贴着颅骨的一层壳：整体外扩 grow，发际线以下按方位角收进头皮里，
+     前高后低（cutF / cutB 是发际线所在的 t=y/R）。 */
+  function shellGeo(R, XS, ZS, grow, cutF, cutB) {
+    var geo = headGeo(R, XS, ZS);
+    var p = geo.attributes.position;
+    for (var i = 0; i < p.count; i++) {
+      var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      var t = y / R;
+      var dep = R * ZS * headTab(HEAD_D, t);
+      var az = dep > 1e-6 ? Math.max(-1, Math.min(1, z / dep)) : 0;
+      var cut = cutB + (cutF - cutB) * (0.5 + 0.5 * az);
+      var d = cut - t;
+      var f = d <= 0 ? grow : Math.max(grow - 0.20, grow - d * 3.4);
+      p.setXYZ(i, x * f, y, z * f);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function headGeo(R, XS, ZS) {
+    var geo = new T.SphereGeometry(R, 28, 22);
+    var p = geo.attributes.position;
+    for (var i = 0; i < p.count; i++) {
+      var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      var t = y / R;
+      var r0 = R * Math.sqrt(Math.max(1e-6, 1 - t * t));   // 球体在该高度的半径
+      var ux = x / r0, uz = z / r0;                        // 该高度的单位方向（|u| ≈ 1）
+      p.setXYZ(i,
+        R * XS * headTab(HEAD_W, t) * ux,
+        y,
+        R * ZS * headTab(HEAD_D, t) * uz * (z > 0 ? 0.955 : 1.02));
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function personFine(o) {
+    o = o || {};
+    var g = new T.Group();
+    var h = o.h || 1.68;
+    var s = h / 1.68;
+
+    /* ---- 材质桶（沿用 v1 的程序化贴图，合并后颜色仍按桶走） ---- */
+    var shirtHex = o.shirt != null ? o.shirt : shirts[(Math.random() * shirts.length) | 0];
+    var pantsHex = o.pants != null ? o.pants : pantsC[(Math.random() * pantsC.length) | 0];
+    var cStyle = o.style || (o.armband ? 'jacket' : (['jacket', 'hoodie', 'stripe', 'plain'][(Math.random() * 4) | 0]));
+    var shirt = mat({ map: clothTex(shirtHex, cStyle), color: 0xffffff, roughness: 0.88, flatShading: false });
+    var shirtPlain = mat({ map: clothTex(shirtHex, 'plain'), color: 0xffffff, roughness: 0.88, flatShading: false });
+    var shirtD = mat({ color: shirtHex, roughness: 0.9, flatShading: false });
+    shirtD.color.multiplyScalar(0.82);
+    var pants = mat({ map: clothTex(pantsHex, 'denim'), color: 0xffffff, roughness: 0.92, flatShading: false });
+    var pantsD = mat({ color: pantsHex, roughness: 0.92, flatShading: false });
+    pantsD.color.multiplyScalar(0.80);
+    var skinPalette = [C.skinA, C.skinB, C.skinC];
+    var skinHex = o.skinHex || (o.skin === M.skinB ? C.skinB : (o.skin === M.skinC ? C.skinC : skinPalette[(Math.random() * 3) | 0]));
+    var skin = skinTexMat(skinHex);
+    var shoeM = mat({ color: 0x272522, roughness: 0.66, flatShading: false });
+    var soleM = mat({ color: 0xe8e2d6, roughness: 0.86, flatShading: false });
+    var hairCol = [0x1c1714, 0x2b2019, 0x3b281c, 0x242122][(Math.random() * 4) | 0];
+    var hairM = mat({ map: hairTex(hairCol), color: 0xffffff, roughness: 0.66, flatShading: false });
+    var browM = mat({ color: hairCol, roughness: 0.82, flatShading: false });
+    var eyeWhite = mat({ color: 0xf7f0e5, roughness: 0.26, flatShading: false });
+    var irisM = mat({ color: 0x201812, roughness: 0.22, flatShading: false });
+    var lipM = mat({ color: 0x8a4a36, roughness: 0.52, flatShading: false });
+    // 眼球高光：一小颗自发白光点，“眼神”全部靠它
+    var eyeHiM = mat({ color: 0xffffff, roughness: 0.28, emissive: 0xffffff, emissiveIntensity: 0.55, flatShading: false });
+
+    var variant = o.face != null ? (o.face | 0) : (o.armband ? 3 : ((Math.random() * 8) | 0));
+    var build = o.build;
+    if (!build) { var br = Math.random(); build = br < 0.20 ? 'fat' : (br < 0.44 ? 'thin' : 'normal'); }
+    var bw = build === 'fat' ? 1.15 : (build === 'thin' ? 0.90 : 1.0);
+    var bd = build === 'fat' ? 1.13 : (build === 'thin' ? 0.92 : 1.0);
+    var lm = build === 'fat' ? 1.07 : (build === 'thin' ? 0.92 : 1.0);
+    var sitting = !!o.sitting;
+    var chibi = !!o.chibi, hk = chibi ? 1.46 : 1;
+    var hipY = 0.90 * s, shoY = 1.40 * s;
+
+    /* ---------------- 腿：大腿→膝→小腿→鞋，每节都是一条连续曲线 ---------------- */
+    var legs = [], knees = [];
+    [-1, 1].forEach(function (side) {
+      var pv = new T.Group();
+      pv.position.set(side * 0.094 * s * bw, hipY, 0);
+      if (sitting) pv.rotation.x = -Math.PI * 0.46;
+      pv.add(new T.Mesh(loftGeo([
+        { y: -0.432 * s, w: 0.058 * s * lm, d: 0.055 * s * lm },
+        { y: -0.340 * s, w: 0.066 * s * lm, d: 0.063 * s * lm },
+        { y: -0.220 * s, w: 0.077 * s * lm, d: 0.073 * s * lm },
+        { y: -0.080 * s, w: 0.087 * s * lm, d: 0.083 * s * lm },
+        { y: 0.020 * s, w: 0.090 * s * lm, d: 0.086 * s * lm }
+      ], 14, 2.0), pants));
+      var knee = new T.Group();
+      knee.position.y = -0.425 * s;
+      knee.rotation.x = sitting ? Math.PI * 0.46 : -0.04;
+      pv.add(knee);
+      var kneeBall = new T.Mesh(new T.SphereGeometry(0.054 * s * lm, 12, 10), pants);
+      kneeBall.scale.set(1, 0.86, 1);
+      knee.add(kneeBall);
+      knee.add(new T.Mesh(loftGeo([
+        { y: -0.400 * s, w: 0.034 * s * lm, d: 0.032 * s * lm },
+        { y: -0.300 * s, w: 0.042 * s * lm, d: 0.040 * s * lm },
+        { y: -0.180 * s, w: 0.052 * s * lm, d: 0.049 * s * lm },
+        { y: -0.040 * s, w: 0.058 * s * lm, d: 0.055 * s * lm },
+        { y: 0.014 * s, w: 0.056 * s * lm, d: 0.053 * s * lm }
+      ], 14, 2.0), pants));
+
+      /* 鞋：鞋楦（前掌宽、足弓收、脚踝圆）+ 分层鞋底 */
+      var shoeKind = o.shoe || shoePool[(Math.random() * shoePool.length) | 0];
+      var shoe = new T.Group();
+      shoe.position.set(0, -0.398 * s, 0.012 * s);
+      knee.add(shoe);
+      var upTop = shoeKind === 'boot' ? 0.115 : (shoeKind === 'slipper' ? 0.020 : 0.052);
+      var secs = [
+        { y: -0.028 * s, w: 0.043 * s * lm, d: 0.100 * s, cz: 0.024 * s },
+        { y: -0.008 * s, w: 0.049 * s * lm, d: 0.112 * s, cz: 0.029 * s },
+        { y: 0.014 * s, w: 0.046 * s * lm, d: 0.103 * s, cz: 0.026 * s },
+        { y: 0.040 * s, w: 0.040 * s * lm, d: 0.079 * s, cz: 0.014 * s }
+      ];
+      if (upTop > 0.06) secs.push({ y: upTop * s, w: 0.040 * s * lm, d: 0.058 * s, cz: 0.004 * s });
+      shoe.add(new T.Mesh(loftGeo(secs, 12, 2.7), shoeM));
+      shoe.add(new T.Mesh(loftGeo([
+        { y: -0.044 * s, w: 0.041 * s * lm, d: 0.096 * s, cz: 0.023 * s },
+        { y: -0.030 * s, w: 0.047 * s * lm, d: 0.108 * s, cz: 0.026 * s },
+        { y: -0.020 * s, w: 0.049 * s * lm, d: 0.111 * s, cz: 0.027 * s }
+      ], 12, 3.2), soleM));
+      if (shoeKind === 'slipper') {
+        var band = new T.Mesh(new T.TorusGeometry(0.036 * s, 0.0075 * s * lm, 6, 12, Math.PI), shoeM);
+        band.rotation.set(0, Math.PI / 2, Math.PI * 0.02);
+        band.position.set(0, -0.006 * s, 0.030 * s);
+        shoe.add(band);
+      }
+      pv.userData.keep = true;
+      g.add(pv); legs.push(pv); knees.push(knee);
+    });
+
+    /* ---------------- 躯干：肩→胸→腰→下摆的连续轮廓 ---------------- */
+    var torso = new T.Mesh(loftGeo([
+      { y: 0.880 * s, w: 0.150 * s * bw, d: 0.100 * s * bd },
+      { y: 0.925 * s, w: 0.152 * s * bw, d: 0.101 * s * bd },
+      { y: 1.010 * s, w: 0.146 * s * bw, d: 0.097 * s * bd },
+      { y: 1.100 * s, w: 0.140 * s * bw, d: 0.094 * s * bd },
+      { y: 1.190 * s, w: 0.152 * s * bw, d: 0.101 * s * bd },
+      { y: 1.280 * s, w: 0.164 * s * bw, d: 0.108 * s * bd },
+      { y: 1.348 * s, w: 0.168 * s * bw, d: 0.108 * s * bd },
+      { y: 1.396 * s, w: 0.158 * s * bw, d: 0.102 * s * bd },
+      { y: 1.428 * s, w: 0.112 * s * bw, d: 0.088 * s * bd },
+      { y: 1.450 * s, w: 0.064 * s * bw, d: 0.062 * s * bd }
+    ], 20, 2.0), shirt);
+    torso.castShadow = true; torso.receiveShadow = true;
+    g.add(torso);
+    // 下摆：比躯干外一圈的薄环，衣服才有“边”
+    g.add(new T.Mesh(loftGeo([
+      { y: 0.876 * s, w: 0.152 * s * bw, d: 0.102 * s * bd },
+      { y: 0.902 * s, w: 0.155 * s * bw, d: 0.104 * s * bd }
+    ], 20, 2.0), shirtD));
+    // 领口
+    var collar = new T.Mesh(new T.TorusGeometry(0.052 * s, 0.0095 * s, 6, 18), shirtD);
+    collar.rotation.x = Math.PI / 2;
+    collar.scale.set(1.0, 0.86, 1.0);
+    collar.position.set(0, shoY + 0.052 * s, 0.004 * s);
+    g.add(collar);
+    if (o.apron) {
+      var apronM = mat({ color: o.apron, roughness: 0.9, flatShading: false });
+      g.add(new T.Mesh(loftGeo([
+        { y: 0.900 * s, w: 0.150 * s, d: 0.020 * s },
+        { y: 1.030 * s, w: 0.170 * s, d: 0.022 * s },
+        { y: 1.180 * s, w: 0.150 * s, d: 0.022 * s }
+      ], 10, 3.6), apronM));
+      var ap = g.children[g.children.length - 1];
+      ap.position.z = 0.100 * s * bd; ap.scale.z = 0.9;
+    }
+
+    /* ---------------- 手臂：三角肌 + 短袖 + 上臂 + 小臂 + 手 ---------------- */
+    var arms = [], elbows = [];
+    [-1, 1].forEach(function (side) {
+      var pv = new T.Group();
+      pv.position.set(side * 0.150 * s * bw, shoY - 0.048 * s, 0);
+      pv.rotation.z = -side * 0.075;
+      if (sitting) pv.rotation.x = -0.35;
+      var delt = new T.Mesh(new T.SphereGeometry(0.063 * s * lm, 14, 12), shirt);
+      delt.scale.set(1.0, 1.02, 0.94);
+      delt.position.set(side * -0.006 * s, -0.006 * s, 0);
+      pv.add(delt);
+      pv.add(new T.Mesh(loftGeo([
+        { y: -0.290 * s, w: 0.041 * s * lm },
+        { y: -0.150 * s, w: 0.045 * s * lm },
+        { y: -0.020 * s, w: 0.047 * s * lm },
+        { y: 0.030 * s, w: 0.045 * s * lm }
+      ], 12, 2.0), skin));
+      // 短袖：套在上臂上半段，下沿一圈袖口
+      var sleeve = new T.Mesh(loftGeo([
+        { y: -0.168 * s, w: 0.049 * s * lm },
+        { y: -0.110 * s, w: 0.052 * s * lm },
+        { y: -0.020 * s, w: 0.054 * s * lm },
+        { y: 0.034 * s, w: 0.052 * s * lm }
+      ], 12, 2.0), shirtPlain);
+      pv.add(sleeve);
+      var cuff = new T.Mesh(new T.TorusGeometry(0.047 * s * lm, 0.0068 * s, 6, 14), shirtD);
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.y = -0.167 * s;
+      pv.add(cuff);
+      var elbow = new T.Group();
+      elbow.position.y = -0.292 * s;
+      elbow.rotation.x = sitting ? -0.55 : 0.12;
+      pv.add(elbow);
+      var elBall = new T.Mesh(new T.SphereGeometry(0.035 * s * lm, 12, 10), skin);
+      elbow.add(elBall);
+      elbow.add(new T.Mesh(loftGeo([
+        { y: -0.248 * s, w: 0.026 * s * lm },
+        { y: -0.170 * s, w: 0.031 * s * lm },
+        { y: -0.070 * s, w: 0.037 * s * lm },
+        { y: 0.000 * s, w: 0.039 * s * lm }
+      ], 12, 2.0), skin));
+      // 手：手掌 + 指节 + 拇指（v1 的手部细节保留，只是按新比例缩过）
+      var hand = new T.Mesh(loftGeo([
+        { y: -0.302 * s, w: 0.029 * s * lm, d: 0.011 * s },
+        { y: -0.272 * s, w: 0.033 * s * lm, d: 0.014 * s },
+        { y: -0.242 * s, w: 0.030 * s * lm, d: 0.013 * s }
+      ], 10, 3.0), skin);
+      elbow.add(hand);
+      for (var fi = 0; fi < 4; fi++) {
+        var fw = (0.0115 - fi * 0.0010) * s * lm;
+        var fx = (fi - 1.5) * 0.0132 * s * lm;
+        var fy = -0.309 * s + fi * 0.0014 * s;
+        var p1 = box(fw, 0.017 * s, 0.015 * s, skin, fx, fy, 0.004 * s);
+        p1.rotation.x = 0.16 + fi * 0.03;
+        elbow.add(p1);
+        var p2 = box(fw * 0.9, 0.014 * s - fi * 0.001 * s, 0.013 * s, skin, fx, fy - 0.015 * s, 0.010 * s);
+        p2.rotation.x = 0.40 + fi * 0.05;
+        elbow.add(p2);
+      }
+      var th1 = box(0.013 * s, 0.019 * s, 0.016 * s, skin, -side * 0.022 * s, -0.280 * s, 0.019 * s);
+      th1.rotation.z = side * 0.50;
+      elbow.add(th1);
+      if (side > 0 && !o.armband) {
+        var hold = o.hold !== undefined ? o.hold : ((o.apron || o.bag) ? null : holdPool[(Math.random() * holdPool.length) | 0]);
+        if (hold === 'phone') {
+          elbow.add(box(0.042 * s, 0.082 * s, 0.013 * s, shoeM, 0, -0.320 * s, 0.020 * s));
+          elbow.add(box(0.031 * s, 0.058 * s, 0.006 * s, soleM, 0, -0.320 * s, 0.028 * s));
+        } else if (hold === 'bowl') {
+          elbow.add(cyl(0.048 * s, 0.036 * s, 0.044 * s, 10, soleM, 0, -0.318 * s, 0.011 * s));
+        } else if (hold === 'bag') {
+          elbow.add(box(0.068 * s, 0.118 * s, 0.050 * s, soleM, 0, -0.380 * s, 0.005 * s));
+        }
+      }
+      if (o.armband && side < 0) {
+        pv.add(cyl(0.048 * s, 0.046 * s, 0.080 * s, 12, mat({ color: 0xd0251a, roughness: 0.7 }), 0, -0.130 * s, 0));
+      }
+      pv.userData.keep = true;
+      g.add(pv); arms.push(pv); elbows.push(elbow);
+    });
+
+    if (!o.armband && !o.apron && (o.bag || (!o.noBag && Math.random() < 0.26))) {
+      var bagM = mat({ color: [0x3b302a, 0x8a4b2a, 0x2f4b5c, 0xb88940][(Math.random() * 4) | 0], roughness: 0.82, flatShading: false });
+      var strap = box(0.030 * s, 0.52 * s, 0.024 * s, bagM, 0, hipY + 0.24 * s, 0.126 * s * bd);
+      strap.rotation.z = 0.40;
+      g.add(strap);
+      g.add(box(0.145 * s, 0.172 * s, 0.070 * s, bagM, 0.185 * s * bw, hipY + 0.02 * s, 0.036 * s));
+    }
+
+    /* ---------------- 脖子 + 头 ---------------- */
+    g.add(new T.Mesh(loftGeo([
+      { y: shoY + 0.010 * s, w: 0.058 * s, d: 0.050 * s },
+      { y: shoY + 0.090 * s, w: 0.048 * s, d: 0.045 * s }
+    ], 12, 2.1), skin));
+    var R = 0.1175 * s;
+    var RX = 0.72 * R, RZ = 0.88 * R;
+    var headY = 1.685 * s - R;
+    var head = new T.Group();
+    head.position.set(0, headY, 0);
+    if (chibi) { head.scale.setScalar(hk); head.position.y = headY - (hk - 1) * R * 0.88; }
+    /* 解析出血肉曲面：给 (x,y) 返回面部表面的 z，五官全部“贴”在曲面上，不会浮空/陷进去 */
+    function onFace(x, y) {
+      var t = y / R, w = RX * headTab(HEAD_W, t), d = RZ * headTab(HEAD_D, t);
+      var k = Math.min(1, Math.abs(x) / Math.max(1e-6, w));
+      return d * 0.955 * Math.sqrt(Math.max(0, 1 - k * k));
+    }
+    var skull = new T.Mesh(headGeo(R, 0.72, 0.88), skin);
+    skull.castShadow = true; skull.receiveShadow = true;
+    head.add(skull);
+
+    if (o.face !== false) {
+      var eR = 0.0132 * s * hk * 0.98 * (variant === 4 ? 1.08 : (variant === 7 ? 0.92 : 1));
+      var eyeX = 0.031 * s * hk, eyeY2 = 0.010 * s;
+      var eyeZ = onFace(eyeX, eyeY2) - eR * 0.52;
+      [-1, 1].forEach(function (side) {
+        // 眼球：白球压成杏仁形，虹膜贴前方，眉压在上面
+        var ball = new T.Mesh(new T.SphereGeometry(eR, 14, 10), eyeWhite);
+        ball.scale.set(1, 0.76, 0.56);
+        ball.position.set(side * eyeX, eyeY2, eyeZ);
+        head.add(ball);
+        var iris = new T.Mesh(new T.SphereGeometry(eR * 0.62, 10, 8), irisM);
+        iris.scale.set(1, 1, 0.40);
+        iris.position.set(side * eyeX, eyeY2 - 0.0002 * s, eyeZ + eR * 0.44);
+        head.add(iris);
+        // 左上高光 + 右下小反光：两颗小点就让眼睛“活”了
+        var hi = new T.Mesh(new T.SphereGeometry(eR * 0.21, 8, 6), eyeHiM);
+        hi.position.set(side * eyeX - eR * 0.24, eyeY2 + eR * 0.26, eyeZ + eR * 0.72);
+        head.add(hi);
+        var hi2 = new T.Mesh(new T.SphereGeometry(eR * 0.11, 6, 5), eyeHiM);
+        hi2.position.set(side * eyeX + eR * 0.26, eyeY2 - eR * 0.20, eyeZ + eR * 0.70);
+        head.add(hi2);
+        var lArc = Math.PI * 0.80;
+        var lash = new T.Mesh(new T.TorusGeometry(eR * 0.98, 0.0022 * s, 4, 12, lArc), browM);
+        lash.rotation.set(0.20, 0, Math.PI / 2 - lArc / 2);
+        lash.position.set(side * eyeX, eyeY2 + eR * 0.26, eyeZ + eR * 0.44);
+        head.add(lash);
+        // 眉：以顶部为中心的弧，稍向外斜
+        var bArc = Math.PI * 0.52;
+        var bx = side * 0.030 * s, by = 0.0315 * s + (variant === 5 ? 0.0026 * s : 0);
+        var brow = new T.Mesh(new T.TorusGeometry(0.0210 * s, (variant === 6 ? 0.0032 : 0.0022) * s, 4, 14, bArc), browM);
+        brow.rotation.set(0.26, 0, Math.PI / 2 - bArc / 2 + side * 0.05);
+        brow.position.set(bx, by, onFace(bx, by) - 0.0022 * s);
+        head.add(brow);
+        // 耳：贴着头的两侧，不在头里面
+        var et = -0.04, ew = RX * headTab(HEAD_W, et);
+        var ear = new T.Mesh(new T.SphereGeometry(0.025 * s, 10, 8), skin);
+        ear.position.set(side * ew * 0.97, et * R, -0.010 * s);
+        ear.scale.set(0.34, 1.0, 0.66);
+        head.add(ear);
+      });
+      // 腿红：贴在颧骨表面的一小块渐变贴片
+      [-1, 1].forEach(function (side) {
+        var cxp = side * 0.050 * s, cyp = -0.017 * s;
+        var bl = new T.Mesh(new T.PlaneGeometry(0.042 * s, 0.030 * s), blushMat());
+        bl.position.set(cxp, cyp, onFace(cxp, cyp) + 0.0009 * s);
+        bl.rotation.set(-0.10, side * 0.34, 0);
+        bl.renderOrder = 2;
+        head.add(bl);
+      });
+      // 鼻：一个从鼻梁斜下来的楔子，鼻头前伸 1.2cm 左右
+      var noseY = -0.016 * s;
+      var noseTip = new T.Mesh(new T.SphereGeometry(0.0130 * s, 10, 8), skin);
+      noseTip.scale.set(1.08, 0.90, 0.92);
+      noseTip.position.set(0, noseY, onFace(0, noseY) + 0.0042 * s);
+      head.add(noseTip);
+      var noseBridge = new T.Mesh(new T.SphereGeometry(0.0092 * s, 8, 6), skin);
+      noseBridge.scale.set(1.15, 1.55, 0.60);
+      noseBridge.position.set(0, 0.004 * s, onFace(0, 0.004 * s) - 0.0004 * s);
+      head.add(noseBridge);
+      // 嘴：一段弧（嘴角上扬 = 微笑；v5 下垂 = 苦脸）
+      var mArc = Math.PI * 0.60;
+      var my = -0.052 * s;
+      var mouth = new T.Mesh(new T.TorusGeometry(0.0180 * s, 0.0028 * s, 4, 14, mArc), lipM);
+      mouth.rotation.set(0.30, 0, (variant === 5 ? Math.PI / 2 : -Math.PI / 2) - mArc / 2);
+      mouth.position.set(0, my, onFace(0, my) - 0.0010 * s);
+      head.add(mouth);
+    }
+
+    /* ---------------- 头发：发帽 + 后脑 + 发际线 + 鬓角 ----------------
+       发帽只盖到发际线上方（极向 0.40π），额头另做一条窄带；
+       后脑发量从 phi=π 开始，才是真正的后半圈（phi=π/2 是 +Z 正面）。 */
+    /* ---------------- 头发：一层贴合颅骨的“发壳” ----------------
+       上一版用独立球体当发帽，头型改造后颅顶比球体宽，发帽被吞进头里只剩一条锯齿带。
+       现在直接复制头型几何再外扩 3.5%，发际线处按方位角收进头皮（前面高、后面低），
+       边界藏在头皮下，得到干净的发际线；后脑自然带住到后颈。 */
+    var hStyle = o.hair || (!o.hat ? (Math.random() < 0.26 ? 'pony' : (Math.random() < 0.50 ? 'bun' : 'short')) : 'short');
+    if (hStyle !== 'bald') {
+      if (chibi) {
+        /* 一束束尖角发片：一圈外翻 + 顶上两撮 + 前面一撮遮眉 */
+        for (var hi = 0; hi < 9; hi++) {
+          var ha = hi / 9 * Math.PI * 2 + 0.35;
+          var hw = (0.020 + (hi % 3) * 0.004) * s, hh = (0.070 + (hi % 4) * 0.016) * s;
+          var spm = new T.Mesh(loftGeo([
+            { y: 0, w: hw * 0.30 }, { y: hh * 0.5, w: hw * 0.62 }, { y: hh, w: hw * 0.06 }
+          ], 6, 2.0), hairM);
+          spm.position.set(Math.cos(ha) * 0.062 * s, 0.070 * s + (hi % 2) * 0.012 * s, Math.sin(ha) * 0.055 * s);
+          spm.rotation.set(Math.sin(ha) * 0.55, -ha, -Math.cos(ha) * 0.62);
+          head.add(spm);
+        }
+        var topT = new T.Mesh(loftGeo([{ y: 0, w: 0.024 * s }, { y: 0.055 * s, w: 0.030 * s }, { y: 0.135 * s, w: 0.004 * s }], 7, 2.0), hairM);
+        topT.position.set(0.006 * s, 0.098 * s, -0.010 * s); topT.rotation.z = -0.10;
+        head.add(topT);
+        var bang = new T.Mesh(loftGeo([{ y: 0, w: 0.030 * s }, { y: 0.036 * s, w: 0.040 * s }, { y: 0.090 * s, w: 0.012 * s }], 7, 2.2), hairM);
+        bang.position.set(0, 0.052 * s, 0.078 * s); bang.rotation.x = 0.42;
+        head.add(bang);
+        [-1, 1].forEach(function (sd) {
+          var sb = new T.Mesh(loftGeo([{ y: 0, w: 0.016 * s }, { y: 0.052 * s, w: 0.026 * s }, { y: 0.110 * s, w: 0.006 * s }], 6, 2.2), hairM);
+          sb.position.set(sd * 0.060 * s, 0.062 * s, 0.052 * s); sb.rotation.set(0.30, 0, sd * 0.55);
+          head.add(sb);
+        });
+      } else {
+        var hairShell = new T.Mesh(shellGeo(R, 0.72, 0.88, 1.035, 0.34, -0.42), hairM);
+        hairShell.castShadow = true;
+        head.add(hairShell);
+        // 发缕：在发壳前面叠七束向外拖的发片。一顶光滑的“发帽”是假头的最大特征，
+        // 有了这层分缕才能看成头发。基点埋在头内，只露出向前上方的束尾。
+        if (o.chibi !== 1) {
+          for (var hs = 0; hs < 7; hs++) {
+            var hf = hs / 6 - 0.5;
+            var st = new T.Mesh(loftGeo([
+              { y: 0, w: 0.0072 * s },
+              { y: 0.030 * s, w: 0.0122 * s },
+              { y: 0.062 * s, w: 0.0114 * s },
+              { y: 0.062 * s, w: 0.0028 * s }
+            ], 5, 1.9), hairM);
+            st.position.set(hf * 0.104 * s, 0.028 * s + Math.abs(hf) * 0.006 * s, 0.066 * s - Math.abs(hf) * 0.016 * s);
+            st.rotation.set(1.30 - Math.abs(hf) * 0.20, hf * 0.35, hf * -0.28);
+            st.scale.set(1, 0.92, 0.34);
+            st.castShadow = true;
+            head.add(st);
+          }
+        }
+      }
+      [-1, 1].forEach(function (side) {
+        var sideburn = box(0.012 * s, 0.030 * s, 0.020 * s, hairM, side * 0.070 * s, 0.014 * s, 0.004 * s);
+        sideburn.rotation.z = side * 0.10;
+        head.add(sideburn);
+      });
+      if (hStyle === 'pony') {
+        var tail = new T.Mesh(loftGeo([
+          { y: -0.20 * s, w: 0.017 * s },
+          { y: -0.10 * s, w: 0.031 * s },
+          { y: 0.02 * s, w: 0.039 * s }
+        ], 10, 2.2), hairM);
+        tail.position.set(0, -0.02 * s, -0.122 * s);
+        tail.rotation.x = -0.36;
+        head.add(tail);
+      } else if (hStyle === 'bun') {
+        var bun = new T.Mesh(new T.SphereGeometry(0.047 * s, 12, 10), hairM);
+        bun.position.set(0, 0.096 * s, -0.086 * s);
+        head.add(bun);
+      }
+    }
+
+    if (o.hat === 'cap') {
+      var capM = mat({ color: o.hatColor || 0x2b3444, roughness: 0.78, flatShading: false });
+      var dome = new T.Mesh(shellGeo(R, 0.72, 0.88, 1.085, 0.46, 0.10), capM);
+      dome.castShadow = true;
+      head.add(dome);
+      var visor = new T.Mesh(loftGeo([
+        { y: -0.003 * s, w: 0.062 * s, d: 0.030 * s, cz: 0.098 * s },
+        { y: 0.011 * s, w: 0.068 * s, d: 0.034 * s, cz: 0.100 * s }
+      ], 12, 3.4), capM);
+      visor.rotation.x = -0.10;
+      visor.position.y = 0.036 * s;
+      head.add(visor);
+    } else if (o.hat === 'bucket') {
+      var bm = mat({ color: 0xe6d4ae, roughness: 0.85, flatShading: false });
+      var crown = new T.Mesh(new T.SphereGeometry(R * 1.06, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.46), bm);
+      crown.scale.set(0.80, 1.02, 0.94);
+      crown.position.set(0, 0.012 * s, 0);
+      head.add(crown);
+      var brim = new T.Mesh(new T.TorusGeometry(R * 0.86, 0.012 * s, 6, 18), bm);
+      brim.rotation.x = Math.PI / 2;
+      brim.scale.set(1.0, 0.94, 1.0);
+      brim.position.set(0, 0.014 * s, 0.004 * s);
+      head.add(brim);
+    } else if (o.hat === 'band') {
+      var bandH = new T.Mesh(new T.TorusGeometry(R * 0.80, 0.012 * s, 6, 18), mat({ color: 0xd8432a, roughness: 0.8 }));
+      bandH.rotation.x = Math.PI / 2;
+      bandH.scale.set(1.0, 0.92, 1.0);
+      bandH.position.set(0, 0.040 * s, 0);
+      head.add(bandH);
+    }
+    g.add(head);
+
+    g.userData = {
+      legs: legs, knees: knees, arms: arms, elbows: elbows, head: head,
+      headY: headY, headR: R, topY: headY + R + 0.02 * s,
+      s: s, walk: Math.random() * 6.28, mode: 'stand', build: build, sitting: sitting, v2: true
+    };
+
+    var csh = plane(0.56 * s, 0.46 * s, new T.MeshBasicMaterial({
+      map: TX.blobSoft, color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false
+    }));
+    csh.rotation.x = -Math.PI / 2;
+    csh.position.y = 0.012;
+    g.add(csh);
+    g.userData.shadow = csh;
+    [].concat(legs, knees, arms, elbows, [head]).forEach(function (o2) { if (o2 && o2.userData) o2.userData.keep = true; });
+    if (csh.userData) csh.userData.keep = true;
+    g.traverse(function (n) { if (n.isMesh && n !== csh) { n.castShadow = true; } });
+    [].concat(legs, knees, arms, elbows, [head]).forEach(function (o2) { if (o2) mergeStatic(o2); });
+    mergeStatic(g);
+    return g;
+  }
+
+  /* 对外入口：默认走 v2，o.low=true 可以要回旧模型（对拍/回滚用） */
+  /* ---------------- 立绘纸片人（billboard，始终朝相机） ----------------
+   * 素材：tools/bake-figures.js 把 AI 立绘烘焙成 320×448 统一画框 → src/figures.js（data URI）。
+   * 尺寸口径：面片高 = 人物身高，宽 = 高 × 画框比例（脚底贴图片底边，所以放到地面 y 即站住）。
+   * 注意：Sprite 不参与投影，脚下必须补一块软影，否则看着像浮在半空。
+   */
+  var FIG_FRAME = global.FIGURE_FRAME || { w: 320, h: 448 };
+  var FIG_ASPECT = FIG_FRAME.w / FIG_FRAME.h;
+  var FIG_TEX = {};
+  var FIG_CUSTOMERS = ['customer_a_young_woman', 'customer_b_middle_man', 'customer_c_student',
+    'customer_d_worker', 'customer_e_elderly_woman'];
+  var FIG_MALE = ['customer_b_middle_man', 'customer_d_worker', 'customer_c_student'];
+  var FIG_FEMALE = ['customer_a_young_woman', 'customer_c_student', 'customer_e_elderly_woman'];
+
+  // 立绘是画好的图，不受场景光照影响；给一层偏冷的多重色，让它跟夜市夜色同一个亮度
+  // （画稿本身是暖橙顶光，这里只压低亮度、略提冷色，不动暖调）
+  //
+  // A 项：亮色不再是一刀切。立牌记住自己脚下这块地有多亮（离灯多远），
+  // 站在摊位灯下的人偏暖亮，站到街心的偏冷暗——人就不会像贴纸一样“自带曝光”。
+  var FIG_TINT = 0xc0bcc8;
+  var FIG_COLD = new T.Color(0x9aa2bc);      // 街心暗处
+  var FIG_WARM = new T.Color(0xd9c3a6);      // 灯下
+  var FIG_LIGHTS = [];                        // [{x,z,r}] 由 world 登记
+
+  /** 登记一处“会把立牌照亮”的灯（摊位灯 / 街灯）。r 是影响半径（米） */
+  function addFigureLight(x, z, r) {
+    if (FIG_LIGHTS.length > 24) return;
+    FIG_LIGHTS.push({ x: x, z: z, r: r || 7 });
+  }
+
+  /** 0 = 街心暗，1 = 正对灯下 */
+  function figureLit(x, z) {
+    var best = 0;
+    for (var i = 0; i < FIG_LIGHTS.length; i++) {
+      var L = FIG_LIGHTS[i];
+      var dx = x - L.x, dz = z - L.z;
+      var k = 1 - Math.sqrt(dx * dx + dz * dz) / L.r;
+      if (k > best) best = k > 1 ? 1 : k;
+    }
+    return best;
+  }
+
+  function figureTex(id) {
+    if (FIG_TEX[id] !== undefined) return FIG_TEX[id];
+    var uri = (global.FIGURES && global.FIGURES[id]) || null;
+    if (!uri) { FIG_TEX[id] = null; return null; }
+    var t = new T.TextureLoader().load(uri);
+    setSRGB(t);
+    t.anisotropy = 4;
+    FIG_TEX[id] = t;
+    return t;
+  }
+  function figureOk(id) { return !!figureTex(id); }
+
+  // 立绘脚下软影（和摊前光池同一个 blob 贴图，只是压暗）
+  function figureShadow(h) {
+    var sh = new T.Mesh(new T.PlaneGeometry(h * 0.60, h * 0.40),
+      new T.MeshBasicMaterial({
+        map: TX.blobSoft, color: 0x140c07, transparent: true, opacity: 0.4,
+        depthWrite: false
+      }));
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = 0.012;
+    sh.renderOrder = 1;
+    return sh;
+  }
+
+  /* 立绘立牌：返回 Group（userData.figure = Sprite，userData.topY = 身高） */
+  /* 贴片立绘的已知问题：走到镜头跟前时一张 1.7m 的平面会糊满半屏（平面永远没有透视收缩，
+     看起来就像把贴纸贴在镜头上）。处理办法：靠近 3.2m 内逐渐透明，1.6m 内完全隐掉。
+     登记表 + 每帧一次不遍历场景的淡出，29 个立牌的开销可以忽量。 */
+  var FIG_LIST = [];
+  var _figW = new T.Vector3();
+  var _figC = new T.Color();
+
+  function figureFade(cam) {
+    if (!cam) return;
+    for (var i = 0; i < FIG_LIST.length; i++) {
+      var sp = FIG_LIST[i];
+      if (!sp.parent) continue;
+      sp.getWorldPosition(_figW);
+      var d = cam.position.distanceTo(_figW);
+      /* 只在“相机几乎贴到人”时才淡出。原来 1.6~3.2m 就开始渐隐，
+         而摆摊机位到排首顾客大概 2.4m —— 整排顾客都被蒙成半透明，看着发灰发白。 */
+      var k = d <= 1.05 ? 0 : (d >= 1.9 ? 1 : (d - 1.05) / 0.85);
+      var op = k * k * (3 - 2 * k);            // smoothstep，边缘不显台阶
+      if (Math.abs(sp.material.opacity - op) > 0.02) {
+        sp.material.opacity = op;
+        sp.material.transparent = op < 0.999;
+        sp.visible = op > 0.02;
+      }
+      /* 跟着脚下那块地的亮度调色：灯下更暖更亮，街心更冷更暗 */
+      if (FIG_LIGHTS.length) {
+        var lit = figureLit(_figW.x, _figW.z);
+        var kk = Math.pow(lit, 0.75);
+        _figC.copy(FIG_COLD).lerp(FIG_WARM, kk);
+        if (Math.abs(sp.material.color.r - _figC.r) > 0.012 ||
+            Math.abs(sp.material.color.g - _figC.g) > 0.012 ||
+            Math.abs(sp.material.color.b - _figC.b) > 0.012) {
+          sp.material.color.copy(_figC);
+        }
+      }
+    }
+  }
+
+  function figure(id, h, o) {
+    o = o || {};
+    h = h || 1.66;
+    var t = figureTex(id);
+    if (!t) return null;
+    var g = new T.Group();
+    var m = new T.SpriteMaterial({
+      map: t, transparent: true, alphaTest: 0.3, depthWrite: true,
+      color: (o.tint == null ? FIG_TINT : o.tint)
+    });
+    var sp = new T.Sprite(m);
+    sp.scale.set(h * FIG_ASPECT, h, 1);
+    sp.position.y = h * 0.5;
+    sp.renderOrder = 2;
+    if (!o.noFade) FIG_LIST.push(sp);
+    g.add(sp);
+    var sh = figureShadow(h);
+    g.add(sh);
+    g.userData = { figure: sp, fig: id, figW: h * FIG_ASPECT, h: h, topY: h, figShadow: sh, walk: Math.random() * 6.28 };
+    return g;
+  }
+
+  /** 换图（同一张立牌换人/换动作，不重建节点） */
+  function setFigure(node, id) {
+    if (!node || !node.userData) return false;
+    var sp = node.userData.figure;
+    var t = figureTex(id);
+    if (!sp || !t) return false;
+    sp.material.map = t;
+    sp.material.needsUpdate = true;
+    node.userData.fig = id;
+    return true;
+  }
+
   function person(o) {
+    if (o && o.low) return personLow(o);
+    return personFine(o);
+  }
+
+  function personLow(o) {
     o = o || {};
     var g = new T.Group();
     var h = o.h || 1.68;
@@ -1115,6 +1831,7 @@
     var hipY = 0.86 * s, shoY = 1.38 * s;
     var legs = [], knees = [];
     var sitting = !!o.sitting;
+    var chibi = !!o.chibi, hk = chibi ? 1.46 : 1;
     var shoeM = mat({ color: 0x262422, roughness: 0.72, flatShading: false });
     var soleM = mat({ color: 0xebe6dc, roughness: 0.85, flatShading: false });
     [-1, 1].forEach(function (side) {
@@ -1243,6 +1960,7 @@
     var headY = shoY + 0.215 * s;
     var head = new T.Group();
     head.position.set(0, headY, 0);
+    if (chibi) { head.scale.setScalar(hk); head.position.y = headY - (hk - 1) * R * 0.88; }
     var R = 0.162 * s;
     var skull = new T.Mesh(new T.SphereGeometry(R, 24, 18), skinTexMat(skinHex));
     skull.rotation.y = -Math.PI / 2;
@@ -1349,11 +2067,21 @@
 
   /* 巡检：红袖章 + 大盖帽 + 喇叭（挂在 head / arms 关节下，跑动时不悬空） */
   function chaser() {
+    /* 巡检员优先用立绘：全场都是画出来的立牌，只有他是几何体的话追人时最刺眼。
+       画稿没放进来时安静退回下面的 3D 低模，不影响任何流程。 */
+    var fb = figure('inspector_chase', 1.74, { noFade: true });
+    if (fb) {
+      fb.userData.isBillboard = true;
+      fb.userData.run = false;
+      fb.userData.meg = null;
+      return fb;
+    }
     var g = person({ shirt: 0x2f4a6b, pants: 0x25313f, hat: 'cap', hatColor: 0x1f2b3a, armband: true, skin: M.skinB, noBag: true });
     var s = g.userData.s;
     // 大盖帽顶 + 帽徽：精准贴合写实头围，绑在 head 上
-    var capTop = cyl(0.195 * s, 0.16 * s, 0.068 * s, 14, mat({ color: 0x16202c, roughness: 0.72 }), 0, 0.195 * s, 0.01 * s);
-    var badge = box(0.044 * s, 0.044 * s, 0.018 * s, M.gold, 0, 0.145 * s, 0.165 * s);
+    var HR = g.userData.headR || 0.16 * s;   // v2 头比 v1 小一圈，写死尺寸会浮空
+    var capTop = cyl(HR * 0.92, HR * 0.80, HR * 0.42, 14, mat({ color: 0x16202c, roughness: 0.72 }), 0, HR * 0.88, 0.004 * s);
+    var badge = box(HR * 0.26, HR * 0.26, HR * 0.12, M.gold, 0, HR * 0.62, HR * 0.78);
     g.userData.head.add(capTop);
     g.userData.head.add(badge);
     // 喇叭：绑在左手肘前端
@@ -1585,38 +2313,9 @@
     spat.add(sHook);
     wokGroup.add(spat);
 
-    /* ---------------- 第一人称炒菜的手 ----------------
-       之前锅里只有一把悬空的铲子，看着像「铲子自己在炒」。
-       现在给右手（握铲）和左手（扶锅沿）各建一条低面数手臂：
-       右手挂在 spat 上 → 翻炒/颠锅动画会自动带着手一起动。
-       两条手臂各自 mergeStatic，各只要 1~2 个 draw call。 */
-    var skinHand = mat({ color: 0xe9be95, roughness: 0.8 });
-    var cuffMat = mat({ color: 0x8f3a28, roughness: 0.9 });
-    // 握拳：手是「从侧面捾住柄」的，所以指头要在柄轴方向上排开（局部 Y = 柄轴），
-    // 每根手指横跨手柄、向掌心弯下去；镜头在上方时看到的是四道指背 + 拇指。
-    function makeFist() {
-      var a = new T.Group();
-      a.add(cyl(0.032, 0.045, 0.23, 10, skinHand, 0, -0.135, 0));      // 前臂（向外伸）
-      a.add(cyl(0.048, 0.052, 0.10, 10, cuffMat, 0, -0.255, 0));       // 袖口
-      a.add(box(0.086, 0.105, 0.098, skinHand, 0.004, 0.006, 0));      // 掌（沿柄轴拉长）
-      for (var i = 0; i < 4; i++) {                                     // 四道指背：沿柄轴排开
-        var fy = -0.036 + i * 0.024;
-        a.add(box(0.030, 0.021, 0.092 - i * 0.004, skinHand, 0.040, fy, 0.004));
-        a.add(box(0.020, 0.017, 0.070, skinHand, 0.056, fy, -0.008));   // 指节弯向掌心
-      }
-      a.add(box(0.034, 0.088, 0.030, skinHand, 0.020, -0.004, 0.046));  // 拇指压在柄上
-      a.add(box(0.026, 0.052, 0.024, skinHand, 0.006, 0.020, 0.052));   // 拇指第二段
-      mergeStatic(a);
-      return a;
-    }
-    // 两只手都放在「锅」的局部坐标系里：锅心＝原点，锅沿半径 wokR。
-    // 这样不受铲子自身旋转影响，前臂永远朝锅外伸出去。
-    // 手挂在锅柄上（hG 局部 +X 就是柄朝外的方向），差一个 90° 就是手握柄的姿势
-    var rHand = makeFist();
-    rHand.position.set(0.205, 0, 0);
-    rHand.rotation.set(0, 0, 1.52);
-    rHand.scale.setScalar(1.08);
-    wok.userData.handleG.add(rHand);
+    /* ---------------- 手已取消 ----------------
+       之前给握铲的右手建过一条低面数手臂（连袖口），实机看着太突兀、
+       反而抢镜头，索性去掉：锅里只留铲子，靠铲子自己的摆动表达“在炒”。 */
 
 
 
@@ -1770,14 +2469,19 @@
         canopy.add(pole);
       });
     });
+    /* 棚布 + 前沿垂布单独装一格：摆摊时相机就在棚下（离棚布 0.3m、只差 0.5m 高），
+       这么大一块条纹贴图会被压成横贯画面的红带（横屏实测 y 0.10~0.22 全红）。
+       跟立柱一样，serve/alert 机位隐藏，其它机位（支摊/结算/骑行）照旧显示。 */
+    var roof = new T.Group();
     var awning = new T.Mesh(new T.BoxGeometry(D + 0.7, 0.07, W + 0.5), M.stripe);
-    awning.position.set(-0.30, 2.96, 0);   // 抬高并前移：2.78 时棚沿正好压在镜头上方，横屏会在天空切出一条红带
+    awning.position.set(-0.30, 2.96, 0);
     awning.rotation.z = -0.06;
     awning.castShadow = true;
-    canopy.add(awning);
+    roof.add(awning);
     // 棚前沿小垂布
     var valance = box(0.04, 0.24, W + 0.5, M.red, -D / 2 - 0.36, 2.64, 0);
-    canopy.add(valance);
+    roof.add(valance);
+    canopy.add(roof);
     // 升级装饰：棚前沿彩灯串（折叠摊 Lv.2+ 点亮）
     var fairy = new T.Group();
     var fColors = [0xffe08a, 0xff7a5a, 0x8ef0b0, 0x9fd0ff];
@@ -1820,14 +2524,500 @@
     lampG.add(shade);
     g.add(lampG);
 
+    /* ---------------- 备菜砧板（低多边形 + 手绘贴图） ----------------
+       用户要求：食材一定要贴图，不要平涂色块。所以这里全部走 Canvas 贴图：
+       木板（木纹 + 刀痕）、豆角（筋 + 斑 + 两端发暗）、刀刃（磨痕）。
+       几何体保持低多边形：豆角是 6 边圆柱（12 三角面），刀就是几个 box。
+       砧板放在摊主手边的台面上；备菜时相机会推到这里拍特写（见 world.serveCamPose）。 */
+    function prepBoardTex() {
+      var o = cv(256, 256), x = o.x;
+      x.fillStyle = '#6e4520'; x.fillRect(0, 0, 256, 256);
+      // 木纹：不规则的深浅长条，顺着板长（贴图 y）
+      for (var i = 0; i < 26; i++) {
+        var bx = Math.random() * 256, bw = 3 + Math.random() * 9;
+        x.strokeStyle = 'rgba(' + (70 + Math.random() * 34 | 0) + ',' + (44 + Math.random() * 22 | 0) + ',20,' + (0.22 + Math.random() * 0.30) + ')';
+        x.lineWidth = bw;
+        x.beginPath();
+        x.moveTo(bx, -10);
+        for (var yy = 0; yy <= 266; yy += 32) x.lineTo(bx + Math.sin(yy * 0.03 + i) * 5, yy);
+        x.stroke();
+      }
+      // 亮筋
+      for (var j = 0; j < 6; j++) {
+        x.strokeStyle = 'rgba(206,160,102,' + (0.08 + Math.random() * 0.10) + ')';
+        x.lineWidth = 2 + Math.random() * 3;
+        x.beginPath(); x.moveTo(Math.random() * 256, 0); x.lineTo(Math.random() * 256, 256); x.stroke();
+      }
+      // 刀痕（细痕，不能发白——旧版 0.22 透明度在大光下会变成白色刮痕）
+      x.strokeStyle = 'rgba(196,166,124,0.16)'; x.lineWidth = 1.2;
+      for (var k = 0; k < 6; k++) {
+        var px = Math.random() * 256, py = Math.random() * 256, ang = Math.random() * 3.14;
+        x.beginPath(); x.moveTo(px, py);
+        x.lineTo(px + Math.cos(ang) * (24 + Math.random() * 40), py + Math.sin(ang) * (24 + Math.random() * 40));
+        x.stroke();
+      }
+      var vg = x.createRadialGradient(128, 128, 60, 128, 128, 150);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(40,24,10,0.34)');
+      x.fillStyle = vg; x.fillRect(0, 0, 256, 256);
+      return tex(o.c, 1, 1);
+    }
+
+    function prepBeanTex() {
+      var o = cv(128, 128), x = o.x;
+      x.fillStyle = '#5e8f3e'; x.fillRect(0, 0, 128, 128);
+      // 豆角：两条浅色筋（贴图 x 是绕圆周，y 是长度方向）
+      for (var f = 0; f < 3; f++) {
+        var gx = 20 + f * 44;
+        var gr = x.createLinearGradient(gx - 12, 0, gx + 12, 0);
+        gr.addColorStop(0, 'rgba(150,190,110,0)');
+        gr.addColorStop(0.5, 'rgba(164,202,124,0.66)');
+        gr.addColorStop(1, 'rgba(150,190,110,0)');
+        x.fillStyle = gr; x.fillRect(gx - 12, 0, 24, 128);
+      }
+      // 绿色深浅斑 + 少量褐斑 + 白色小点（绒毛感）
+      for (var i = 0; i < 90; i++) {
+        var cc = Math.random();
+        x.fillStyle = cc > 0.86 ? 'rgba(126,96,52,0.5)'
+          : cc > 0.5 ? 'rgba(96,132,62,0.42)' : 'rgba(180,208,140,0.34)';
+        var r = 1 + Math.random() * 4.5;
+        x.beginPath(); x.arc(Math.random() * 128, Math.random() * 128, r, 0, 6.283); x.fill();
+      }
+      // 两端发暗（切口/蒂头）
+      var eg = x.createLinearGradient(0, 0, 0, 128);
+      eg.addColorStop(0, 'rgba(44,58,26,0.55)'); eg.addColorStop(0.08, 'rgba(44,58,26,0)');
+      eg.addColorStop(0.92, 'rgba(44,58,26,0)'); eg.addColorStop(1, 'rgba(44,58,26,0.55)');
+      x.fillStyle = eg; x.fillRect(0, 0, 128, 128);
+      return tex(o.c, 1, 1);
+    }
+
+    var prepMat = {
+      board: mat({ map: prepBoardTex(), color: 0xb89674, roughness: 0.78, metalness: 0.02 }),
+      bean: mat({ map: prepBeanTex(), roughness: 0.64, metalness: 0.02 }),
+      blade: mat({ map: propMats().brushedTex, color: 0xc6ccd2, roughness: 0.34, metalness: 0.68 }),
+      grip: mat({ color: 0x6b4a2f, roughness: 0.72, metalness: 0.02 })
+    };
+
+    var prepGroup = new T.Group();
+    var prepBW = 0.54, prepBD = 0.38, prepBT = 0.030;   // 沿 z 长、沿 x 宽
+    prepGroup.position.set(0.52, H + 0.08 + prepBT / 2 + 0.002, 0.92);   // 台面板标高 0.08（box 高 0.16 居中在 H）
+    var prepBoard = box(prepBD, prepBT, prepBW, prepMat.board, 0, 0, 0);
+    prepGroup.add(prepBoard);
+    // 砧板底的四只小胶脚（侧看不再像一块浮在台面上的方饼干）
+    [-1, 1].forEach(function (sx) {
+      [-1, 1].forEach(function (sz) {
+        prepGroup.add(box(0.026, 0.014, 0.026, prepMat.grip, sx * (prepBD / 2 - 0.03), -prepBT / 2 - 0.004, sz * (prepBW / 2 - 0.05)));
+      });
+    });
+
+    var prepPieces = new T.Group();
+    prepPieces.position.set(0, prepBT / 2 + 0.001, 0);
+    prepGroup.add(prepPieces);
+
+    // 刀：低多边形（刀刃 box + 木柄），平时横放在砧板上沿
+    var prepKnife = new T.Group();
+    prepKnife.add(box(0.040, 0.010, 0.150, prepMat.blade, 0, 0, 0.050));
+    prepKnife.add(box(0.034, 0.026, 0.085, prepMat.grip, 0, 0.004, -0.066));
+    /* 刀立起来（用户：`切菜的时候希望那个刀是竖着有动作的`）：
+       整组绕 Z 转 90°，原来的 4cm 宽度变成“刃高”，刃口朝下贴着板面；
+       y 抬高半个刃高，否则整把刀埋进板里。 */
+    prepKnife.position.set(-0.158, prepBT / 2 + 0.007 + 0.021, 0.10);
+    prepKnife.rotation.x = 0.03; prepKnife.rotation.y = 0.10; prepKnife.rotation.z = Math.PI / 2;
+    prepKnife.userData.baseZ = prepKnife.rotation.z;
+    prepGroup.add(prepKnife);
+
+    /* brush removed: prep gesture is tap-only everywhere */
+
+    /* ---------------- 打蛋（烤冷面那类）与鱿鱼用的低多边形小物件 ----------------
+       跟豆角一样走“低多边形 + 手绘偶发贴图”，全部 canvas 生成，不引外部资源。 */
+    function prepShellTex() {
+      var o = cv(64, 64), x = o.x;
+      x.fillStyle = '#e9dcc0'; x.fillRect(0, 0, 64, 64);
+      for (var i = 0; i < 60; i++) {                    // 蛋壳细斑
+        x.fillStyle = Math.random() > 0.5 ? 'rgba(198,176,140,0.5)' : 'rgba(255,248,232,0.55)';
+        x.beginPath(); x.arc(Math.random() * 64, Math.random() * 64, 0.6 + Math.random() * 1.8, 0, 6.283); x.fill();
+      }
+      return tex(o.c, 1, 1);
+    }
+    function prepLiquidTex() {
+      var o = cv(128, 128), x = o.x;
+      x.fillStyle = '#f2b83c'; x.fillRect(0, 0, 128, 128);
+      // 打散后的涡旋：几圈拧着的亮/暗黄带
+      for (var s = 0; s < 7; s++) {
+        x.beginPath();
+        var a0 = Math.random() * 6.283;
+        for (var t = 0; t <= 26; t++) {
+          var k = t / 26, ang = a0 + k * 3.4, r = 6 + k * 52;
+          var px = 64 + Math.cos(ang) * r, py = 64 + Math.sin(ang) * r * 0.9;
+          if (t === 0) x.moveTo(px, py); else x.lineTo(px, py);
+        }
+        x.strokeStyle = s % 2 ? 'rgba(255,226,140,0.55)' : 'rgba(206,142,32,0.42)';
+        x.lineWidth = 2 + Math.random() * 3; x.stroke();
+      }
+      for (var i = 0; i < 40; i++) {                    // 蛋筋
+        x.fillStyle = 'rgba(255,236,170,0.5)';
+        x.beginPath(); x.arc(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 2.4, 0, 6.283); x.fill();
+      }
+      return tex(o.c, 1, 1);
+    }
+    function prepSquidTex(clean) {
+      var o = cv(128, 128), x = o.x;
+      x.fillStyle = clean ? '#efc2ba' : '#ddaaa6'; x.fillRect(0, 0, 128, 128);
+      var gr = x.createLinearGradient(0, 0, 0, 128);
+      if (clean) { gr.addColorStop(0, 'rgba(252,214,206,0.9)'); gr.addColorStop(1, 'rgba(216,158,156,0.7)'); }
+      else { gr.addColorStop(0, 'rgba(238,196,192,0.9)'); gr.addColorStop(1, 'rgba(180,124,134,0.82)'); }
+      x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+      var n = clean ? 34 : 96;
+      for (var i = 0; i < n; i++) {                     // 紫褐色斑点（鱿鱼皮）
+        var c = Math.random();
+        x.fillStyle = clean ? 'rgba(196,140,150,0.34)'
+          : (c > 0.72 ? 'rgba(96,48,76,0.66)' : (c > 0.4 ? 'rgba(148,88,110,0.52)' : 'rgba(252,232,230,0.5)'));
+        x.beginPath();
+        x.ellipse(Math.random() * 128, Math.random() * 128, 1.2 + Math.random() * 3.4, 0.9 + Math.random() * 2.2, Math.random() * 3, 0, 6.283);
+        x.fill();
+      }
+      return tex(o.c, 1, 1);
+    }
+
+    var prepMat2 = {
+      bowl: mat({ color: 0xeae0cc, roughness: 0.34, metalness: 0.05, side: T.DoubleSide }),   // 奶白搪瓷盆（外）
+      rim: mat({ color: 0x2f4a68, roughness: 0.30, metalness: 0.18 }),       // 盆口深蓝边
+      bowlWall: mat({ color: 0xb8a082, roughness: 0.48, metalness: 0.03, side: T.DoubleSide }), // 盆内壁（暗一阶）
+      bowlIn: mat({ color: 0x8b7455, roughness: 0.58, metalness: 0.03 }),    // 盆底（再暗一阶，才有深度）
+      shell: mat({ color: 0xf6ecd8, roughness: 0.46, metalness: 0.02 }),     // 蛋壳（偏暖，不霹眼）
+      yolk: mat({ color: 0xf5a018, roughness: 0.30, metalness: 0.04 }),
+      liquid: mat({ map: prepLiquidTex(), roughness: 0.22, metalness: 0.05 }),
+      stick: mat({ color: 0xd9b478, roughness: 0.6, metalness: 0.02 }),
+      squid: mat({ map: prepSquidTex(false), roughness: 0.40, metalness: 0.03 }),   // 带紫褐斑的皮
+      squidClean: mat({ color: 0xf2e6de, roughness: 0.50, metalness: 0.03 }), // 搓干净：近白、见亮，不再带紫褐斑
+      film: mat({ color: 0x9a8aa0, roughness: 0.62, metalness: 0.02, transparent: true, opacity: 0.32, depthWrite: false })
+    };
+
+    /* 碗 + 三态：整蛋 / 磕开（壳倒一边、黄完整）/ 打散（蛋液 + 筷子）
+       盆是真的空心：外壳（无顶盖）+ 内壁（反法线）+ 盆底，光进得去、壁上压出暗部，才有深度 */
+    var prepEgg = new T.Group();
+    prepEgg.position.set(0, prepBT / 2, -0.02);
+    function openCyl(rt, rb, h, seg, m, y) {
+      var o = new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg, 1, true), m);
+      o.position.y = y; o.castShadow = true; o.receiveShadow = true;
+      return o;
+    }
+    prepEgg.add(openCyl(0.090, 0.046, 0.076, 22, prepMat2.bowl, 0.038));            // 外壁（碗形，无顶盖）
+    prepEgg.add(openCyl(0.082, 0.040, 0.070, 22, prepMat2.bowlWall, 0.036));        // 内壁（坐在里面，压出暗部）
+    prepEgg.add(cyl(0.041, 0.041, 0.007, 20, prepMat2.bowlIn, 0, 0.004, 0));        // 盆底（空腔的最深处）
+    var eggRim = new T.Mesh(new T.TorusGeometry(0.088, 0.0062, 6, 26), prepMat2.rim);
+    eggRim.rotation.x = Math.PI / 2; eggRim.position.y = 0.076;                       // 碗口一圈深蓝搪瓷边
+    prepEgg.add(eggRim);
+    var eggWhole = new T.Group();
+    for (var ei = 0; ei < 2; ei++) {
+      var eg = new T.Mesh(new T.SphereGeometry(0.026, 12, 9), prepMat2.shell);
+      eg.scale.set(1, 1.16, 1);
+      eg.position.set(ei ? 0.026 : -0.028, 0.040, ei ? -0.016 : 0.018);
+      eg.rotation.set(0.15, ei * 1.1, 0.30 - ei * 0.55);
+      eggWhole.add(eg);
+    }
+    prepEgg.add(eggWhole);
+
+    var eggCracked = new T.Group();
+    eggCracked.visible = false;
+    for (var ci = 0; ci < 2; ci++) {                                                 // 壳扣在板子两侧
+      var sh = new T.Mesh(new T.SphereGeometry(0.024, 10, 7, 0, 6.283, 0, 1.78), prepMat2.shell);
+      sh.position.set(ci ? 0.132 : -0.132, 0.008, ci ? 0.062 : 0.104);
+      sh.rotation.set(0, ci * 0.9, 0.05);
+      eggCracked.add(sh);
+    }
+    for (var yi = 0; yi < 2; yi++) {                                                 // 两粒黄在盆底
+      var yo = new T.Mesh(new T.SphereGeometry(0.021, 12, 8), prepMat2.yolk);
+      yo.scale.set(1, 0.66, 1);
+      yo.position.set(yi ? 0.024 : -0.026, 0.019, yi ? -0.014 : 0.016);
+      eggCracked.add(yo);
+    }
+    prepEgg.add(eggCracked);
+
+    var eggLiquid = new T.Group();
+    eggLiquid.visible = false;
+    eggLiquid.add(cyl(0.062, 0.056, 0.010, 20, prepMat2.liquid, 0, 0.042, 0));      // 蛋液面（在碗深一大半处）
+    for (var ki = 0; ki < 2; ki++) {                                                  // 斜插在碗里的筷子
+      var st = box(0.008, 0.008, 0.26, prepMat2.stick, 0.014 + ki * 0.020, 0.086, 0.006);
+      st.rotation.set(-0.52, 0.10 - ki * 0.22, 0.05);
+      eggLiquid.add(st);
+    }
+    prepEgg.add(eggLiquid);
+    prepEgg.visible = false;
+    prepGroup.add(prepEgg);
+
+    /* 鱿鱼：一整条摆在板上（皮带着紫褐斑）→ 拎起来抺掉膜，皮变白净 */
+    var prepSquid = new T.Group();
+    prepSquid.position.set(0, prepBT / 2, 0);
+    var squidBody = new T.Group();
+    squidBody.rotation.y = 0.22;
+    squidBody.scale.set(1, 0.74, 1);                      // 压扇：铁板鱿鱼就是扇开的
+    var squidMeshes = [];
+    function sq(m) { squidMeshes.push(m); squidBody.add(m); return m; }
+    sq(cyl(0.046, 0.022, 0.150, 14, prepMat2.squid, 0, 0.034, 0)).rotation.x = Math.PI / 2;   // 身子（头粗尾细）
+    sq(cyl(0.021, 0.016, 0.030, 10, prepMat2.squid, 0, 0.034, 0.088)).rotation.x = Math.PI / 2; // 头部
+    /* 尾鳍用窄一点的锥尖收尾，不再单摆一块鳍片（平放很容易看成一张纸） */
+    var sqFin = cyl(0.024, 0.004, 0.030, 8, prepMat2.squid, 0, 0.032, -0.086);                   // 尾尖
+    sqFin.rotation.x = Math.PI / 2;
+    sqFin.scale.set(1.35, 1, 1);
+    sq(sqFin);
+    for (var ti = 0; ti < 6; ti++) {                      // 触须
+      var tn = cyl(0.0028, 0.0048, 0.068, 5, prepMat2.squid, (ti - 2.5) * 0.0082, 0.026, 0.128);
+      tn.rotation.x = -1.06 + (ti % 3) * 0.05;
+      tn.rotation.z = (ti - 2.5) * 0.12;
+      sq(tn);
+    }
+    prepSquid.add(squidBody);
+    prepSquid.visible = false;
+    prepGroup.add(prepSquid);
+
+    /* ============ 其它菜的备菜道具 ============
+       切（河粉/臭豆腐/麻婆豆腐/辣子鸡/牛柳）、过水（炒面/红薯粉）、开壳（扇贝）。
+       全部 canvas 贴图 + 低多边形；切菜的「一块整料 → 2 → 4 → 8」共用同一套摆块网格。 */
+    function prepGrainTex(base, dark, light, kind, rep) {
+      var o = cv(128, 128), x = o.x;
+      x.fillStyle = base; x.fillRect(0, 0, 128, 128);
+      var i, a;
+      if (kind === 'fiber') {                        // 肉：顺着一个方向的纤维
+        for (i = 0; i < 90; i++) {
+          x.strokeStyle = Math.random() > 0.45 ? dark : light;
+          x.globalAlpha = 0.16 + Math.random() * 0.30;
+          x.lineWidth = 0.8 + Math.random() * 2.2;
+          var y0 = Math.random() * 128;
+          x.beginPath(); x.moveTo(-6, y0);
+          x.bezierCurveTo(40, y0 + (Math.random() - 0.5) * 9, 88, y0 + (Math.random() - 0.5) * 9, 134, y0 + (Math.random() - 0.5) * 6);
+          x.stroke();
+        }
+      } else if (kind === 'pores') {                 // 臭豆腐：粗孔 + 炸过的焦痕
+        for (i = 0; i < 70; i++) {
+          x.globalAlpha = 0.28 + Math.random() * 0.42;
+          x.fillStyle = Math.random() > 0.4 ? dark : light;
+          x.beginPath();
+          x.ellipse(Math.random() * 128, Math.random() * 128, 1.4 + Math.random() * 4.6, 1.2 + Math.random() * 3.6, Math.random() * 3, 0, 6.283);
+          x.fill();
+        }
+        for (i = 0; i < 6; i++) {
+          x.globalAlpha = 0.20; x.strokeStyle = dark; x.lineWidth = 2 + Math.random() * 3;
+          x.beginPath(); x.moveTo(0, Math.random() * 128); x.lineTo(128, Math.random() * 128); x.stroke();
+        }
+      } else if (kind === 'sheet') {                 // 粉/面：薄片上的干纹
+        for (i = 0; i < 26; i++) {
+          x.globalAlpha = 0.12 + Math.random() * 0.20;
+          x.strokeStyle = Math.random() > 0.5 ? dark : light;
+          x.lineWidth = 1 + Math.random() * 2.6;
+          x.beginPath(); x.moveTo(Math.random() * 128, -4); x.lineTo(Math.random() * 128, 132); x.stroke();
+        }
+      } else {                                       // 豆腐：细腻，只留极浅的水汽斑
+        for (i = 0; i < 40; i++) {
+          x.globalAlpha = 0.09 + Math.random() * 0.13;
+          x.fillStyle = Math.random() > 0.5 ? dark : light;
+          x.beginPath(); x.arc(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 8, 0, 6.283); x.fill();
+        }
+      }
+      x.globalAlpha = 1;
+      var rp = rep || 1;
+      return tex(o.c, rp, rp);
+    }
+    function prepScallopTex() {
+      var o = cv(128, 128), x = o.x, i, a;
+      x.fillStyle = '#cdb289'; x.fillRect(0, 0, 128, 128);
+      for (i = 0; i < 18; i++) {                     // 壳纹：放射状的沟
+        x.strokeStyle = i % 2 ? 'rgba(126,104,78,0.42)' : 'rgba(246,236,214,0.5)';
+        x.lineWidth = 2 + Math.random() * 3;
+        a = -1.4 + i * 0.155;
+        x.beginPath(); x.moveTo(64, 126); x.lineTo(64 + Math.sin(a) * 74, 126 - Math.cos(a) * 74); x.stroke();
+      }
+      for (i = 0; i < 60; i++) {
+        x.fillStyle = 'rgba(120,98,74,0.30)';
+        x.beginPath(); x.arc(Math.random() * 128, Math.random() * 128, 0.8 + Math.random() * 2, 0, 6.283); x.fill();
+      }
+      for (i = 1; i <= 5; i++) {                     // 生长纹：一圈圈的同心弧
+        x.strokeStyle = 'rgba(112,90,64,' + (0.16 + i * 0.03) + ')';
+        x.lineWidth = 1.4;
+        x.beginPath(); x.arc(64, 126, i * 19, Math.PI * 1.04, Math.PI * 1.96); x.stroke();
+      }
+      return tex(o.c, 1, 1);
+    }
+
+    var prepMat3 = {
+      /* 干料/泡开料的色阶：真实泡开的粉面是“深一号、偏琥珀、半透”，不是“变浅”。
+         这里干料浅一层、泡开后压暗且降 roughness（湿亮），否则在夜市顶光 + 米白盆里会糊成一片白。 */
+      noodle: mat({ map: prepGrainTex('#a6845a', '#7f6440', '#bd9c72', 'sheet', 1.6), roughness: 0.66, metalness: 0.02 }),
+      dough: mat({ map: prepGrainTex('#b8904a', '#96702f', '#d6b070', 'sheet', 2), roughness: 0.70, metalness: 0.02 }),
+      doughWet: mat({ map: prepGrainTex('#a5742c', '#82551c', '#c69448', 'sheet', 2), roughness: 0.42, metalness: 0.03 }),
+      glass: mat({ map: prepGrainTex('#a89070', '#826c4e', '#c6b08c', 'sheet', 2), roughness: 0.46, metalness: 0.03 }),
+      glassWet: mat({ map: prepGrainTex('#8d7144', '#6b5330', '#ab8f60', 'sheet', 2), roughness: 0.24, metalness: 0.06 }),
+      stinky: mat({ map: prepGrainTex('#2a271f', '#14130e', '#3d3a2b', 'pores', 2), roughness: 0.74, metalness: 0.02 }),
+      tofu: mat({ map: prepGrainTex('#ece4ce', '#d2c6a8', '#fbf5e6', 'smooth', 2), roughness: 0.44, metalness: 0.02 }),
+      chicken: mat({ map: prepGrainTex('#e2a173', '#bd7442', '#f3c39a', 'fiber', 2), roughness: 0.56, metalness: 0.02 }),
+      beef: mat({ map: prepGrainTex('#ab4f3c', '#722d22', '#cf6b52', 'fiber', 2), roughness: 0.50, metalness: 0.02 }),
+      water: mat({ color: 0x6b8f9c, roughness: 0.10, metalness: 0.18, transparent: true, opacity: 0.30, depthWrite: false }),
+    bubble: mat({ color: 0xe8f6fb, roughness: 0.04, metalness: 0.04, transparent: true, opacity: 0.72, depthWrite: false }),
+      shell: mat({ map: prepScallopTex(), roughness: 0.44, metalness: 0.05 }),
+      shellIn: mat({ color: 0xf4e6d0, roughness: 0.34, metalness: 0.06 }),
+      meat: mat({ color: 0xf8f1e3, roughness: 0.36, metalness: 0.03 }),
+      roe: mat({ color: 0xf08a3c, roughness: 0.42, metalness: 0.02 })
+    };
+
+    /* 切台：一块整料 + 2/4/8 块。切完的块用网格摆，但每块随机偏转一个角，不是整齐码放 */
+    function cutSet(o) {
+      var root = new T.Group();
+      root.visible = false;
+      root.add(o.whole);
+      var states = {};
+      [2, 4, 8].forEach(function (n) {
+        var g = new T.Group();
+        g.visible = false;
+        var cols = n <= 2 ? 2 : (n === 4 ? 2 : 4);
+        var rows = Math.ceil(n / cols);
+        for (var i = 0; i < n; i++) {
+          var c = i % cols, r = (i / cols) | 0;
+          var m = o.piece();
+          m.position.set(
+            -0.11 + (c + 0.5) * (0.28 / cols) + (Math.random() - 0.5) * 0.014,
+            m.position.y,
+            -0.19 + (r + 0.5) * (0.38 / rows) + (Math.random() - 0.5) * 0.014);
+          m.rotation.y = (Math.random() - 0.5) * 0.9;
+          g.add(m);
+        }
+        root.add(g); states[n] = g;
+      });
+      root.userData.states = states;
+      root.userData.whole = o.whole;
+      root.position.y = prepBT / 2;          // 坐在板面上（板厚一半）
+      prepGroup.add(root);
+      return root;
+    }
+
+    /* 河粉：一整卷米浆皮 → 切开成宽条 */
+    var cutNoodle = cutSet({
+      whole: (function () {
+        var w = cyl(0.055, 0.055, 0.26, 14, prepMat3.noodle, 0, 0.056, 0);
+        w.rotation.z = Math.PI / 2;            // 横躺着的一卷
+        return w;
+      })(),
+      piece: function () { return box(0.055, 0.008, 0.155, prepMat3.noodle, 0, 0.005, 0); }
+    });
+    /* 臭豆腐：一整板 → 切块 */
+    var cutStinky = cutSet({
+      whole: box(0.23, 0.072, 0.21, prepMat3.stinky, 0, 0.036, 0),
+      piece: function () { return box(0.078, 0.066, 0.076, prepMat3.stinky, 0, 0.033, 0); }
+    });
+    /* 麻婆豆腐：一整板嫩豆腐 → 切小方 */
+    var cutTofu = cutSet({
+      whole: box(0.25, 0.080, 0.22, prepMat3.tofu, 0, 0.040, 0),
+      piece: function () { return box(0.062, 0.064, 0.062, prepMat3.tofu, 0, 0.032, 0); }
+    });
+    /* 辣子鸡：一块鸡腿肉 → 切丁 */
+    var cutChicken = cutSet({
+      whole: box(0.21, 0.070, 0.18, prepMat3.chicken, 0, 0.035, 0),
+      piece: function () { return box(0.060, 0.050, 0.058, prepMat3.chicken, 0, 0.025, 0); }
+    });
+    /* 铁板牛柳：一块牛肉 → 切条 */
+    var cutBeef = cutSet({
+      whole: box(0.22, 0.065, 0.16, prepMat3.beef, 0, 0.033, 0),
+      piece: function () { return box(0.072, 0.038, 0.032, prepMat3.beef, 0, 0.019, 0); }
+    });
+
+    /* 过水：宽口浅盆 + 一束干料。点一下进水泡开（变粗变浅、盆里见水），再点一下捞起沥水 */
+    function rinseSet(o) {
+      var root = new T.Group();
+      root.visible = false;
+      root.add(openCyl(0.118, 0.090, 0.058, 24, prepMat2.bowl, 0.029));
+      root.add(openCyl(0.108, 0.082, 0.052, 24, prepMat2.bowlWall, 0.026));
+      root.add(cyl(0.084, 0.084, 0.007, 24, prepMat2.bowlIn, 0, 0.004, 0));
+      var rim = new T.Mesh(new T.TorusGeometry(0.116, 0.0062, 6, 28), prepMat2.rim);
+      rim.rotation.x = Math.PI / 2; rim.position.y = 0.058; root.add(rim);
+      var water = cyl(0.100, 0.100, 0.004, 24, prepMat3.water, 0, 0.027, 0);
+      water.visible = false; root.add(water);
+      var dry = new T.Group(), wet = new T.Group(), drops = new T.Group();
+      wet.visible = false; drops.visible = false;
+      root.add(dry); root.add(wet); root.add(drops);
+      for (var i = 0; i < o.n; i++) {
+        var a = i / o.n * 6.283;
+        var dd = cyl(o.rDry, o.rDry, o.lenDry, 5, o.mat, Math.cos(a) * 0.034, 0.014, Math.sin(a) * 0.022);
+        dd.rotation.set(Math.PI / 2, 0, a * 0.8);              // 干束：又细又紧地躺在盆底
+        dry.add(dd);
+        /* 湿面必须露出水面（y ≥ 水面的 0.027）：以前在 0.018，半透明水面盖在料上，
+           整把面被蒙成一层淡黄白，“泡开了就变浅”就是这么来的 */
+        var ww = cyl(o.rWet, o.rWet, o.lenWet, 5, o.matWet || o.mat,
+          Math.cos(a) * 0.050 + (Math.random() - 0.5) * 0.016, 0.029 + Math.random() * 0.005,
+          Math.sin(a) * 0.042 + (Math.random() - 0.5) * 0.012);
+        ww.rotation.set(Math.PI / 2 + (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.8, a + (Math.random() - 0.5) * 0.6);
+        wet.add(ww);
+      }
+      for (var k = 0; k < 8; k++) {                            // 沥干后的水珠
+        var s = new T.Mesh(new T.SphereGeometry(0.0045, 6, 5), prepMat3.water);
+        s.position.set((Math.random() - 0.5) * 0.13, 0.030 + Math.random() * 0.014, (Math.random() - 0.5) * 0.09);
+        drops.add(s);
+      }
+      /* 气泡：泡开时从盆底往上冒（以前水是块死水，看不出“泡”这件事） */
+      var bubbles = new T.Group();
+      bubbles.visible = false;
+      root.add(bubbles);
+      for (var bi = 0; bi < 7; bi++) {
+        var bs = new T.Mesh(new T.SphereGeometry(0.0046, 7, 6), prepMat3.bubble);
+        bs.position.set((Math.random() - 0.5) * 0.15, 0.012, (Math.random() - 0.5) * 0.11);
+        bs.userData.ph = Math.random();
+        bubbles.add(bs);
+      }
+      prepGroup.add(root);
+      root.position.y = prepBT / 2;
+      root.userData.baseY = root.position.y;
+      dry.userData.baseY = 0; wet.userData.baseY = 0;
+      return { root: root, dry: dry, wet: wet, water: water, drops: drops, bubbles: bubbles };
+    }
+    var rinseDough = rinseSet({ n: 18, rDry: 0.0040, rWet: 0.0068, lenDry: 0.092, lenWet: 0.105, mat: prepMat3.dough, matWet: prepMat3.doughWet });
+    var rinseGlass = rinseSet({ n: 14, rDry: 0.0048, rWet: 0.0086, lenDry: 0.098, lenWet: 0.112, mat: prepMat3.glass, matWet: prepMat3.glassWet });
+
+    /* 扇贝：带壳闭合 → 一下掀壳、肉与黄露出来 */
+    var prepScallop = new T.Group();
+    prepScallop.visible = false;
+    prepScallop.position.y = prepBT / 2;
+    var scBot = new T.Group();
+    scBot.add(cyl(0.115, 0.104, 0.026, 22, prepMat3.shell, 0, 0.013, 0));
+    for (var sri = 0; sri < 7; sri++) {              // 壳内那道道壳棱
+      var sa = -1.2 + sri * 0.4;
+      var rib = box(0.008, 0.006, 0.098, prepMat3.shellIn, 0, 0.028, 0);
+      rib.position.set(Math.sin(sa) * 0.050, 0.028, Math.cos(sa) * 0.050);
+      rib.rotation.y = sa;
+      scBot.add(rib);
+    }
+    prepScallop.add(scBot);
+    var scMeat = new T.Group();
+    var scBody = cyl(0.046, 0.040, 0.030, 16, prepMat3.meat, 0, 0.034, 0);   // 扇贝柱：厚圆块
+    scMeat.add(scBody);
+    var scRoe = new T.Mesh(new T.TorusGeometry(0.040, 0.012, 6, 16), prepMat3.roe);  // 橙色裙边
+    scRoe.rotation.x = Math.PI / 2; scRoe.position.y = 0.032; scMeat.add(scRoe);
+    var scWhite = cyl(0.020, 0.018, 0.012, 10, prepMat3.meat, 0.020, 0.048, -0.014);  // 扇贝肉那道经典的凸起
+    scMeat.add(scWhite);
+    scMeat.visible = false;
+    prepScallop.add(scMeat);
+    var scTop = new T.Group();                        // 上壳：默认盖在上面，开壳后翻到旁边
+    scTop.add(cyl(0.113, 0.106, 0.022, 22, prepMat3.shell, 0, 0, 0));
+    scTop.position.set(0, 0.062, 0);
+    prepScallop.add(scTop);
+    prepGroup.add(prepScallop);
+    prepScallop.userData.baseY = prepScallop.position.y;
+
+    prepGroup.visible = false;
+    g.add(prepGroup);
+
     // 蒸汽源位置
     var steamAt = new T.Vector3(-0.14, H + 0.14, 0.35);
 
     g.userData = {
       wok: wokGroup, wokMesh: wok, spatula: spat,
       food: food, foodGroups: foodGroups, foodPieces: foodPieces, foodMat: foodMat, fire: fire,
-      canopy: canopy, fairy: fairy, sign: sign, signTrim: signTrim, signFaces: [face, face2],
-      steamAt: steamAt, top: H, parts: [canopy, sign, lampG]
+      canopy: canopy, roof: roof, fairy: fairy, sign: sign, signTrim: signTrim, signFaces: [face, face2],
+      steamAt: steamAt, top: H, parts: [canopy, sign, lampG],
+      prep: prepGroup, prepBoard: prepBoard, prepKnife: prepKnife, prepPieces: prepPieces, prepMat: prepMat,
+      prepEgg: prepEgg, prepEggWhole: eggWhole, prepEggCracked: eggCracked, prepEggLiquid: eggLiquid,
+      prepSquid: prepSquid, prepSquidBody: squidBody,
+      prepSquidSkin: { meshes: squidMeshes, matA: prepMat2.squid, matB: prepMat2.squidClean },
+      prepCuts: { noodle: cutNoodle, stinky: cutStinky, tofu: cutTofu, chicken: cutChicken, beef: cutBeef },
+      prepRinses: { chowmein: rinseDough, hotsour: rinseGlass },
+      prepScallop: prepScallop, prepScallopTop: scTop, prepScallopMeat: scMeat,
+      prepStartPos: prepGroup.position.clone()
     };
     return g;
   }
@@ -1949,9 +3139,10 @@
           st[0] + (lg % 2 ? 0.09 : -0.09), 0.17, st[1] + (lg < 2 ? 0.09 : -0.09)));
       }
     });
-    // 摊主（部分摊位有人，背对着街站台后）
+    // 摊主（部分摊位有人，站台后；立绘纸片人始终朝相机，侧身那张看着就像在炒）
     if (Math.random() < 0.72) {
-      var vd = person({ shirt: [0xe9e2d2, 0xd8432a, 0x2f6473, 0x5f9e3f][(Math.random() * 4) | 0], hair: 'short' });
+      var vd = figure(Math.random() < 0.6 ? 'vendor_side_cook' : 'vendor_front', 1.62, {}) ||
+        person({ shirt: [0xe9e2d2, 0xd8432a, 0x2f6473, 0x5f9e3f][(Math.random() * 4) | 0], hair: 'short' });
       vd.position.set((Math.random() - 0.5) * w * 0.5, 0, -d * 0.52);
       vd.rotation.y = Math.PI + (Math.random() - 0.5) * 0.5;
       vd.scale.setScalar(0.94);
@@ -2125,8 +3316,155 @@
   /* 街道（可重复拼接的“街段”）
      off：本段在 z 轴上的偏移。world.js 会造 3 段（0 / -SEG / -2*SEG）并循环回收，
      所以这里不能有任何“整条街才有的东西”（街尾封口墙、面向镜头的收口店、远景剪影）。 */
+  /* ---------------- 街景道具材质（B：把纯色块升级成“低多边 + 手绘漫反射贴图”） ----------------
+     全部程序化生成，一次烘好缓存在 PM。同材质被几百个 mesh 共用，静态合并后 draw call 不增。
+     颜色靠 material.color 乘（同一张贴图能出蓝车/白车/红车，不用为每种颜色烘一块）。 */
+  var PM = null;
+  function propMats() {
+    if (PM) return PM;
+    function ctxOf(c) { return c && c.canvas ? c : c.getContext('2d'); }
+    function bg(c, col) {
+      var x = ctxOf(c);
+      x.fillStyle = col;
+      x.fillRect(0, 0, x.canvas.width, x.canvas.height);
+    }
+    function dots(c, rgb, n, rmin, rmax, a) {
+      var x = ctxOf(c);
+      for (var i = 0; i < n; i++) {
+        x.fillStyle = 'rgba(' + rgb + ',' + (a * (0.45 + Math.random() * 0.55)).toFixed(3) + ')';
+        x.beginPath();
+        x.arc(Math.random() * x.canvas.width, Math.random() * x.canvas.height, rmin + Math.random() * (rmax - rmin), 0, 6.283);
+        x.fill();
+      }
+    }
+
+    // 混凝土（电线杆、台阶、水泥墩）
+    var co = cv(128, 128);
+    bg(co.c, '#9c968c');
+    dots(co.c, '120,114,105', 220, 0.6, 2.2, 0.5);
+    dots(co.c, '190,186,176', 130, 0.5, 1.6, 0.4);
+    for (var i1 = 0; i1 < 10; i1++) {
+      co.x.fillStyle = 'rgba(86,80,72,' + (0.06 + Math.random() * 0.09).toFixed(3) + ')';
+      co.x.fillRect(Math.random() * 128, 0, 2 + Math.random() * 7, 128);
+    }
+    var tConc = tex(co.c, 1, 3);
+
+    // 树皮：竖向裂理 + 墓苔
+    var bk = cv(64, 128);
+    bg(bk.c, '#6b503a');
+    for (var b1 = 0; b1 < 24; b1++) {
+      bk.x.strokeStyle = 'rgba(48,34,22,' + (0.20 + Math.random() * 0.35).toFixed(3) + ')';
+      bk.x.lineWidth = 1 + Math.random() * 3;
+      bk.x.beginPath();
+      var bxs = Math.random() * 64;
+      bk.x.moveTo(bxs, 0);
+      for (var yy = 0; yy <= 128; yy += 16) bk.x.lineTo(bxs + Math.sin(yy * 0.1 + b1) * 3, yy);
+      bk.x.stroke();
+    }
+    dots(bk.c, '86,110,62', 24, 1, 3, 0.5);
+    var tBark = tex(bk.c, 1, 1);
+
+    // 叶子：一簇簇明暗斑（靠 color 分出深浅两档绿）
+    var lf = cv(64, 64);
+    bg(lf.c, '#2f5f3a');
+    for (var i2 = 0; i2 < 95; i2++) {
+      lf.x.fillStyle = ['rgba(58,111,69,0.90)', 'rgba(39,80,47,0.90)', 'rgba(84,140,86,0.62)'][(Math.random() * 3) | 0];
+      lf.x.beginPath();
+      lf.x.ellipse(Math.random() * 64, Math.random() * 64, 2 + Math.random() * 4, 1.5 + Math.random() * 2.5, Math.random() * 3, 0, 6.283);
+      lf.x.fill();
+    }
+    var tLeaf = tex(lf.c, 2, 2);
+
+    // 橡胶（轮胎）
+    var rb = cv(64, 64);
+    bg(rb.c, '#1d1e21');
+    dots(rb.c, '60,62,68', 170, 0.5, 1.6, 0.5);
+    var tRub = tex(rb.c, 3, 3);
+
+    // 拉丝金属（轮毂、菜刀）
+    var br = cv(64, 64);
+    bg(br.c, '#b9c0c8');
+    for (var i3 = 0; i3 < 90; i3++) {
+      br.x.strokeStyle = 'rgba(255,255,255,' + (0.05 + Math.random() * 0.14).toFixed(3) + ')';
+      br.x.beginPath();
+      var by = Math.random() * 64;
+      br.x.moveTo(0, by); br.x.lineTo(64, by + (Math.random() - 0.5) * 1.5);
+      br.x.stroke();
+    }
+    var tBrush = tex(br.c, 2, 2);
+
+    // 铸铁（井盖）：一圈圈同心弧 + 锈斑
+    var ir = cv(128, 128);
+    bg(ir.c, '#5c636d');
+    for (var i4 = 0; i4 < 34; i4++) {
+      ir.x.strokeStyle = 'rgba(150,120,80,' + (0.05 + Math.random() * 0.12).toFixed(3) + ')';
+      ir.x.lineWidth = 1 + Math.random() * 4;
+      ir.x.beginPath();
+      ir.x.arc(64, 64, 6 + Math.random() * 56, Math.random() * 6.283, Math.random() * 6.283);
+      ir.x.stroke();
+    }
+    dots(ir.c, '40,44,50', 120, 0.6, 2, 0.5);
+    var tIron = tex(ir.c, 1, 1);
+
+    // 车漆：白底横渐变，上亮下暗；颜色用 color 乘
+    var pn = cv(64, 64);
+    var pg = pn.x.createLinearGradient(0, 0, 0, 64);
+    pg.addColorStop(0, '#ffffff'); pg.addColorStop(0.55, '#edf0f3'); pg.addColorStop(1, '#c9ced4');
+    pn.x.fillStyle = pg; pn.x.fillRect(0, 0, 64, 64);
+    dots(pn.c, '255,255,255', 40, 0.3, 0.9, 0.25);
+    var tPaint = tex(pn.c, 1, 1);
+
+    // 车窗：斜向反光带
+    var gl = cv(64, 64);
+    bg(gl.c, '#8fb2c8');
+    var gg = gl.x.createLinearGradient(0, 64, 64, 0);
+    gg.addColorStop(0, 'rgba(255,255,255,0)');
+    gg.addColorStop(0.44, 'rgba(255,255,255,0.55)');
+    gg.addColorStop(0.60, 'rgba(255,255,255,0.12)');
+    gg.addColorStop(1, 'rgba(18,28,38,0.28)');
+    gl.x.fillStyle = gg; gl.x.fillRect(0, 0, 64, 64);
+    var tGlass = tex(gl.c, 1, 1);
+
+    // 塑料（垃圾桶，颜色靠 tint）
+    var pl = cv(64, 64);
+    bg(pl.c, '#f2f2ee');
+    dots(pl.c, '120,120,116', 90, 0.4, 1.4, 0.35);
+    var tPlastic = tex(pl.c, 1, 1);
+
+    // 红漆（消防栓）
+    var rd = cv(64, 64);
+    bg(rd.c, '#c03a2a');
+    dots(rd.c, '230,120,96', 60, 0.5, 2, 0.35);
+    for (var i5 = 0; i5 < 16; i5++) {
+      rd.x.fillStyle = 'rgba(96,50,38,0.25)';
+      rd.x.fillRect(Math.random() * 64, Math.random() * 64, 1 + Math.random() * 4, 1 + Math.random() * 2);
+    }
+    var tRed = tex(rd.c, 1, 1);
+
+    PM = {
+      concrete: mat({ map: tConc, roughness: 0.95, metalness: 0.02 }),
+      bark: mat({ map: tBark, roughness: 0.95, metalness: 0.01 }),
+      leafA: mat({ map: tLeaf, color: 0x8fb492, roughness: 0.90, flatShading: true }),
+      leafB: mat({ map: tLeaf, color: 0x6a8f72, roughness: 0.92, flatShading: true }),
+      rubber: mat({ map: tRub, roughness: 0.95, metalness: 0.02 }),
+      brushed: mat({ map: tBrush, roughness: 0.42, metalness: 0.62 }),
+      iron: mat({ map: tIron, roughness: 0.85, metalness: 0.25 }),
+      carPaint: mat({ map: tPaint, roughness: 0.50, metalness: 0.20 }),
+      carGlass: mat({ map: tGlass, roughness: 0.16, metalness: 0.50 }),
+      plasticG: mat({ map: tPlastic, color: 0x3f7f4f, roughness: 0.72 }),
+      plasticB: mat({ map: tPlastic, color: 0x2f5f8c, roughness: 0.72 }),
+      plasticGray: mat({ map: tPlastic, color: 0x6b6b6b, roughness: 0.72 }),
+      redPaint: mat({ map: tRed, roughness: 0.66, metalness: 0.05 }),
+      stone: mat({ map: TX.pave, color: 0x9d978c, roughness: 0.92 }),
+      brushedTex: tBrush,          // 给需要“贴图”而不是“材质”的地方（菜刀）用
+      paintTex: tPaint
+    };
+    return PM;
+  }
+
   function street(off) {
     off = off || 0;
+    var P = propMats();
     var g = new T.Group();
     g.userData.off = off;
     var Z0 = 46 + off, Z1 = -82 + off, LEN = Z0 - Z1, ZC = (Z0 + Z1) / 2;
@@ -2197,8 +3535,9 @@
         if (sx > 0 && Math.abs(pz - (-56)) < 12) return;
         var pg = new T.Group();
         pg.position.set(sx * 4.15, 0.16, pz);
-        // 杆身 + 横担 + 酥瓷瓶
-        pg.add(cyl(0.09, 0.12, 7.4, 6, flat(0xb9b2a4, 0.9), 0, 3.7, 0));
+        // 杆身 + 横担 + 酥瓷瓶（水泥贴图 + 杆下压一圈水泥墩，不再是一根纯色棍）
+        pg.add(cyl(0.09, 0.12, 7.4, 6, P.concrete, 0, 3.7, 0));
+        pg.add(cyl(0.17, 0.19, 0.22, 6, P.concrete, 0, 0.11, 0));
         pg.add(box(1.5, 0.09, 0.09, M.metalDark, -sx * 0.5, 6.5, 0));
         [-0.6, 0, 0.6].forEach(function (ox) {
           pg.add(cyl(0.05, 0.05, 0.14, 5, flat(0xd8d2c4, 0.7), -sx * 0.5 + ox, 6.6, 0));
@@ -2223,40 +3562,49 @@
 
         // 垃圾桶 / 消防栓 / 行道树 / 单车（随机挑两个）
         if (Math.random() < 0.55) {
+          var bmi = (Math.random() * 3) | 0;
           var bn = new T.Group();
           bn.position.set(sx * 4.7, 0.16, pz + 3.4);
-          bn.add(cyl(0.26, 0.24, 0.78, 8, flat([0x3f7f4f, 0x2f5f8c, 0x6b6b6b][(Math.random() * 3) | 0], 0.85), 0, 0.39, 0));
-          bn.add(cyl(0.28, 0.28, 0.06, 8, flat(0x2a2a2a, 0.9), 0, 0.8, 0));
-          bn.add(cyl(0.3, 0.28, 0.04, 8, flat(0x8f8f8f, 0.8), 0, 0.02, 0));
+          bn.add(cyl(0.26, 0.24, 0.78, 10, [P.plasticG, P.plasticB, P.plasticGray][bmi], 0, 0.39, 0));
+          bn.add(cyl(0.28, 0.28, 0.06, 10, mat({ color: 0x2a2a2a, roughness: 0.88 }), 0, 0.8, 0));
+          bn.add(cyl(0.3, 0.28, 0.04, 10, P.brushed, 0, 0.02, 0));
           g.add(bn);
         }
         if (Math.random() < 0.4) {
           var hy = new T.Group();
           hy.position.set(sx * 4.55, 0.16, pz - 2.8);
-          hy.add(cyl(0.09, 0.1, 0.72, 6, flat(0xc03a2a, 0.8), 0, 0.36, 0));
-          hy.add(cyl(0.07, 0.07, 0.2, 6, flat(0xc03a2a, 0.8), 0, 0.78, 0));
-          hy.add(box(0.3, 0.07, 0.08, flat(0xc03a2a, 0.8), 0, 0.55, 0));
+          hy.add(cyl(0.09, 0.1, 0.72, 8, P.redPaint, 0, 0.36, 0));
+          hy.add(cyl(0.07, 0.07, 0.2, 8, P.redPaint, 0, 0.78, 0));
+          hy.add(box(0.3, 0.07, 0.08, P.redPaint, 0, 0.55, 0));
+          hy.add(cyl(0.05, 0.05, 0.06, 6, P.brushed, 0, 0.90, 0));
           g.add(hy);
         }
         if (Math.random() < 0.62) {
           var tr = new T.Group();
           tr.position.set(sx * 4.85, 0.16, pz - 6.2);
-          tr.add(cyl(0.09, 0.12, 1.5, 6, flat(0x6b503a, 0.9), 0, 0.75, 0));
-          for (var lf = 0; lf < 3; lf++) {
-            var ball = ico(0.55 + Math.random() * 0.2, flat([0x2f5f3a, 0x3a6f45, 0x27502f][(Math.random() * 3) | 0], 0.9), 0);
-            ball.position.set((Math.random() - 0.5) * 0.6, 1.75 + lf * 0.42, (Math.random() - 0.5) * 0.6);
-            ball.scale.set(1, 0.8, 1);
+          tr.add(cyl(0.09, 0.12, 1.5, 7, P.bark, 0, 0.75, 0));
+          // 两根斜生树枝：树干直接顶三颗球太像棒棒糖
+          [-1, 1].forEach(function (br) {
+            var bm = cyl(0.035, 0.05, 0.55, 5, P.bark, br * 0.16, 1.30, 0);
+            bm.rotation.z = br * 0.55;
+            tr.add(bm);
+          });
+          for (var lf = 0; lf < 4; lf++) {
+            var ball = ico(0.48 + Math.random() * 0.22, lf % 2 ? P.leafB : P.leafA, 0);
+            var aa = lf / 4 * 6.283 + Math.random() * 0.7;
+            ball.position.set(Math.cos(aa) * (0.20 + Math.random() * 0.34), 1.72 + lf * 0.34, Math.sin(aa) * (0.20 + Math.random() * 0.34));
+            ball.scale.set(1, 0.82, 1);
             tr.add(ball);
           }
           // 树池
-          tr.add(box(0.9, 0.14, 0.9, flat(0x8d8478, 0.9), 0, 0.07, 0));
+          tr.add(box(0.9, 0.14, 0.9, P.stone, 0, 0.07, 0));
           g.add(tr);
         }
       });
     }
     // 井盖
     for (var mh = 0; mh < 6; mh++) {
-      var man = cyl(0.42, 0.42, 0.03, 10, flat(0x4a4f57, 0.95), (Math.random() - 0.5) * 6, 0.018, Z1 + 10 + Math.random() * (LEN - 20));
+      var man = cyl(0.42, 0.42, 0.03, 12, P.iron, (Math.random() - 0.5) * 6, 0.026, Z1 + 10 + Math.random() * (LEN - 20));
       g.add(man);
     }
 
@@ -2382,8 +3730,8 @@
       }
     });
     for (var mz = Z0 - 9; mz > Z1; mz -= 17) {
-      var mh = cyl(0.34, 0.34, 0.02, 10, flat(0x4b515a, 0.9), (Math.random() < 0.5 ? -1.2 : 1.4), 0.012, mz);
-      g.add(mh);
+      var mh2 = cyl(0.34, 0.34, 0.02, 12, P.iron, (Math.random() < 0.5 ? -1.2 : 1.4), 0.022, mz);
+      g.add(mh2);
     }
 
     // 跨街横幅：已移除。三块横幅的贴图在合并后呈现水平镜像（GHI 渲染成 IHG 的镜像字形），
@@ -2435,7 +3783,8 @@
     // 全部站在路缘外面（|x| ≥ 3.95）：旧值 2.6 / 3.1 / -3.2 是站在车道里，
     // 骑车会直接从人身上穿过去——和“穿过一堵墙”是同一种出戏。
     [[-4.15, -44], [-4.5, -45.6], [3.98, -43.4], [4.3, -46.2], [-3.95, -42.2]].forEach(function (p) {
-      var pp = person({ h: 1.6 + Math.random() * 0.12 });
+      var ph = 1.6 + Math.random() * 0.12;
+      var pp = figure(FIG_CUSTOMERS[(Math.random() * FIG_CUSTOMERS.length) | 0], ph, {}) || person({ h: ph });
       pp.position.set(p[0], 0.16, p[1] + off);
       pp.rotation.y = Math.random() * Math.PI * 2;
       pp.userData.mode = 'idle';
@@ -2844,17 +4193,23 @@
   /* 低多边形车辆：sedan 轿车 / van 面包车 / tri 三轮货车 / bike 电动车
      车头朝 -z，方便整条街统一方向 */
   function car(kind, color) {
+    var P = propMats();
     var g = new T.Group();
-    var bodyM = flat(color || [0xf0ead8, 0x9aa7b4, 0x2f3b4d, 0xb0402f, 0x3f6b8a][(Math.random() * 5) | 0], 0.72);
+    var bodyM = mat({
+      map: P.carPaint.map,
+      color: color || [0xf0ead8, 0x9aa7b4, 0x2f3b4d, 0xb0402f, 0x3f6b8a][(Math.random() * 5) | 0],
+      roughness: 0.46, metalness: 0.22
+    });
     var darkM = mat({ color: 0x22262e, roughness: 0.5, metalness: 0.3, flatShading: true });
-    var glassM = mat({ color: 0x8fb2c8, roughness: 0.25, metalness: 0.4, flatShading: true });
+    var glassM = P.carGlass;
     var lightM = basic({ color: 0xfff3d0 });
     var tailM = basic({ color: 0xff4a2a });
+    var plateM = mat({ color: 0xdfe4d8, roughness: 0.4, metalness: 0.1 });
     function wheel(x, z) {
-      var w = cyl(0.34, 0.34, 0.2, 10, darkM, x, 0.34, z);
+      var w = cyl(0.34, 0.34, 0.2, 14, P.rubber, x, 0.34, z);
       w.rotation.z = Math.PI / 2;
       g.add(w);
-      var hub = cyl(0.13, 0.13, 0.22, 8, flat(0xb9c0c8, 0.5), x, 0.34, z);
+      var hub = cyl(0.13, 0.13, 0.22, 10, P.brushed, x, 0.34, z);
       hub.rotation.z = Math.PI / 2;
       g.add(hub);
     }
@@ -2864,10 +4219,12 @@
       g.add(box(1.72, 0.62, 0.1, glassM, 0, 1.72, -1.48));
       [-1, 1].forEach(function (s) {
         g.add(box(0.06, 0.56, 2.4, glassM, s * 0.935, 1.74, 0.3));
+        g.add(box(0.05, 0.03, 4.6, darkM, s * 0.945, 1.34, 0));   // 腰线
         g.add(box(0.04, 0.02, 2.4, darkM, s * 0.94, 1.42, 0.3));
         g.add(box(0.16, 0.14, 0.08, lightM, s * 0.62, 0.86, -2.36));
         g.add(box(0.16, 0.22, 0.06, tailM, s * 0.68, 0.94, 2.36));
       });
+      g.add(box(0.52, 0.14, 0.02, plateM, 0, 0.62, 2.36));
       wheel(-0.86, -1.5); wheel(0.86, -1.5); wheel(-0.86, 1.55); wheel(0.86, 1.55);
     } else if (kind === 'tri') {
       // 三轮：后面一个货斗，前面一个座位
@@ -2889,6 +4246,11 @@
         g.add(box(0.2, 0.14, 0.08, lightM, s * 0.6, 0.68, -2.04));
         g.add(box(0.2, 0.14, 0.06, tailM, s * 0.62, 0.72, 2.04));
       });
+      g.add(box(0.04, 0.03, 4.0, darkM, 0.885, 0.86, 0));            // 腰线
+      g.add(box(0.04, 0.03, 4.0, darkM, -0.885, 0.86, 0));
+      g.add(box(0.14, 0.08, 0.22, darkM, 0.9, 1.2, -0.78));          // 后视镜
+      g.add(box(0.14, 0.08, 0.22, darkM, -0.9, 1.2, -0.78));
+      g.add(box(0.52, 0.14, 0.02, plateM, 0, 0.5, 2.06));
       wheel(-0.8, -1.32); wheel(0.8, -1.32); wheel(-0.8, 1.32); wheel(0.8, 1.32);
     }
     // 车下阴影，别像浮着
@@ -3278,6 +4640,10 @@
     bikeRig: bikeRig, bikeFull: bikeFull, obstacle: obstacle, makeWok: makeWok, car: car,
     steamSystem: steamSystem, sparkSystem: sparkSystem, wallMats: wallMats,
     glow: glow, shopArt: shopArt, shopFront: shopFront,
-    mergeStatic: mergeStatic, sparseTrim: sparseTrim, streetFar: streetFar
+    mergeStatic: mergeStatic, sparseTrim: sparseTrim, streetFar: streetFar,
+    figure: figure, setFigure: setFigure, figureOk: figureOk, figureFade: figureFade,
+    figureLit: figureLit, addFigureLight: addFigureLight,
+    FIG_CUSTOMERS: FIG_CUSTOMERS, FIG_MALE: FIG_MALE, FIG_FEMALE: FIG_FEMALE, FIG_ASPECT: FIG_ASPECT
   };
 })(window);
+
