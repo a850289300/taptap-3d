@@ -83,24 +83,21 @@
     _lastTryAt = now;
     _stat.tries = (_stat.tries || 0) + 1;
     _busy = true;
-    /* 看门狗：SDK 半天不回回调的话，_busy 会永久卡住，后面永远“等待首次同步” */
-    var wd = setTimeout(function () {
-      if (!_busy) return;
-      _busy = false;
-      _stat.lastCode = 'timeout';
-      _stat.lastAt = Date.now();
-    }, 8000);
 
     var path = dataPath();
     var body = JSON.stringify(data);
     return new Promise(function (resolve) {
+      var settled = false, wd = null;
       var bail = function (tag, err) {
-        clearTimeout(wd);
+        if (settled) return;
+        settled = true;
+        if (wd) clearTimeout(wd);
         _busy = false;
         _stat.lastCode = tag + (err && (err.message || err.name) ? ':' + String(err.message || err.name).slice(0, 24) : '');
         _stat.lastAt = Date.now();
         resolve({ ok: false, error: { code: _stat.lastCode } });
       };
+      wd = setTimeout(function () { bail('timeout'); }, 8000);
       try {
       fsm().writeFile({
         filePath: path,
@@ -114,7 +111,9 @@
           };
           var m = mgr();
           var done = function (r) {
-            clearTimeout(wd);
+            if (settled) return;
+            settled = true;
+            if (wd) clearTimeout(wd);
             _busy = false;
             if (r && r.uuid) _uuid = r.uuid;
             _lastPushAt = Date.now();
@@ -122,7 +121,9 @@
             resolve({ ok: true, data: r });
           };
           var fail = function (e) {
-            clearTimeout(wd);
+            if (settled) return;
+            settled = true;
+            if (wd) clearTimeout(wd);
             _busy = false;
             _stat.lastCode = (e && (e.errCode || e.code)) || 'fail';
             _stat.lastAt = Date.now();
@@ -139,7 +140,7 @@
             m.createArchive({ archiveMetaData: meta, archiveFilePath: path, success: done, fail: fail });
           }
         },
-        fail: function (e) { clearTimeout(wd); _busy = false; _stat.lastCode = (e && (e.errCode || e.code)) || 'write-fail'; _stat.lastAt = Date.now(); resolve({ ok: false, error: e || {} }); }
+        fail: function (e) { if (settled) return; settled = true; if (wd) clearTimeout(wd); _busy = false; _stat.lastCode = (e && (e.errCode || e.code)) || 'write-fail'; _stat.lastAt = Date.now(); resolve({ ok: false, error: e || {} }); }
       });
       } catch (err) { bail('throw', err); }
     });
