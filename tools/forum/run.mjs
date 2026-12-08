@@ -72,23 +72,32 @@ function digest() {
   console.log(`近 30 天 ${rows.length} 条，点赞 ${ups}，评论 ${cmt}`);
 }
 
-/* ---------------- inbox：新回复 → 建议回复草稿 ---------------- */
-const RULES = [
-  { k: /兑换码|礼包码|激活码|怎么兑换/, t: '兑换路径是：游戏内 设置 → 兑换码 → 输入 → 兑换。每周五在这条帖子里更新一枚，每个账号限一次。' },
-  { k: /闪退|打不开|白屏|黑屏|加载不出/, t: '方便说一下机型和系统版本吗？另外是在哪一步卡住的（开屏 / 教程 / 炒菜中）。我先按这个查。' },
-  { k: /存档|进度|丢了|没了|重装/, t: '存档做了本地双写和云端备份。如果你换过设备或清过缓存，可以在 设置 → 从云端恢复 试一下。还不行的话把大概进度告诉我（第几天、手上有多少钱），我查后台。' },
-  { k: /广告|看不了|奖励没到/, t: '激励视频偶尔会有平台侧返回失败，没到账的话重进游戏再看一眼奖励有没有补上。如果连续几次都不行，告诉我机型。' },
-  { k: /卡|卡顿|掉帧|发热/, t: '收到，能说一下机型和大概什么场景最卡吗（排队时 / 炒菜时 / 结算页）。' },
-  { k: /建议|希望|能不能加|建议加/, t: '记下了，这类改动会排进后面的版本。如果方便，再说一下你希望它具体怎么用。' },
+/* ---------------- inbox：新回复 → 待回复清单（不代写回复） ----------------
+ * 只做分类和汇总：回复内容由人写。脚本不生成任何可直接发出去的句子。 */
+const TAGS = [
+  { k: /兑换码|礼包码|激活码|怎么兑换/, tag: '兑换码' },
+  { k: /闪退|打不开|白屏|黑屏|加载不出|卡死/, tag: 'BUG-启动' },
+  { k: /存档|进度|丢了|没了|重装/, tag: 'BUG-存档' },
+  { k: /广告|看不了|奖励没到|没给/, tag: 'BUG-广告' },
+  { k: /卡|卡顿|掉帧|发热|耗电/, tag: '性能' },
+  { k: /建议|希望|能不能加|建议加|应该/, tag: '建议' },
+  { k: /好玩|不错|有意思|喜欢|赞/, tag: '好评' },
+  { k: /垃圾|垃圾游戏|退款|差评|骗/, tag: '差评-需人工' },
 ];
-function suggest(text) {
-  for (const r of RULES) if (r.k.test(text)) return r.t;
-  return null;
+function tagOf(text) {
+  const hits = TAGS.filter((r) => r.k.test(text)).map((r) => r.tag);
+  return hits.length ? hits.join(' / ') : '待判断';
 }
 function inbox() {
   const st = loadState();
   const hot = cli('list-community-moments', { page: 1, page_size: 20, order: 'commented' });
-  const out = [`# 论坛待处理（${ts(now())}）`, ''];
+  const out = [
+    `# 待回复清单（${ts(now())}）`,
+    '',
+    '> 脚本只负责收集与分类，回复内容由人写。',
+    '> 写完用：`node tools/forum/run.mjs reply <momentId> --text "你的回复"`',
+    '',
+  ];
   let fresh = 0;
   for (const m of hot.list || []) {
     const mid = String(m.moment_id);
@@ -98,13 +107,14 @@ function inbox() {
     const newOnes = reps.filter((x) => (x.created_time || 0) > seen);
     if (!newOnes.length) continue;
     out.push(`## ${m.title || '(无题)'}`);
-    out.push(`帖子：${m.url || ''}`, '');
+    out.push(`帖子：${m.url || ''}　moment_id: \`${mid}\``, '');
     for (const c of newOnes) {
       fresh++;
-      const text = String(c.content || '').replace(/\s+/g, ' ').slice(0, 200);
-      const s = suggest(text);
-      out.push(`- **${ts(c.created_time)}** ${c.author && c.author.nickname ? c.author.nickname : '匿名'}：${text}`);
-      out.push(`  - 建议回复${s ? '' : '（需人工判断）'}：${s || '—'}`);
+      const text = String(c.content || '').replace(/\[tapemoji=[^\]]*\]|\[\/tapemoji\]/g, '').replace(/\s+/g, ' ').trim();
+      const who = c.author && c.author.nickname ? c.author.nickname : '匿名';
+      out.push(`- **[${tagOf(text)}]** ${ts(c.created_time)} · ${who}`);
+      out.push(`  > ${text.slice(0, 300)}`);
+      out.push(`  - comment_id: \`${c.comment_id || '-'}\`　回复：＿＿＿＿＿＿＿＿`);
     }
     out.push('');
     st.seenReply[mid] = Math.max(seen, ...newOnes.map((x) => x.created_time || 0));
@@ -113,7 +123,15 @@ function inbox() {
   const f = resolve(OUT, `inbox-${new Date().toISOString().slice(0, 10)}.md`);
   writeFileSync(f, out.join('\n'));
   saveState(st);
-  console.log('inbox →', f, `（${fresh} 条新回复）`);
+  console.log('待回复清单 →', f, `（${fresh} 条）`);
+}
+
+/* 发送人写好的回复（唯一的公开写操作，必须显式调用并自带正文） */
+function reply(momentId, text) {
+  if (!momentId || !text) throw new Error('用法：node tools/forum/run.mjs reply <momentId> --text "回复正文"');
+  const contents = JSON.stringify([{ type: 'paragraph', children: [{ text: String(text) }] }]);
+  const r = cli('create-community-moment-reply', { moment_id: String(momentId), contents });
+  console.log('已发送，comment_id', r.comment_id || '-');
 }
 
 /* ---------------- weekly：周五帖草稿 ---------------- */
@@ -192,13 +210,15 @@ for (let i = 0; i < rest.length; i++) {
 try {
   if (cmd === 'digest') digest();
   else if (cmd === 'inbox') inbox();
+  else if (cmd === 'reply') reply(opt._, opt.text);
   else if (cmd === 'weekly') weekly(opt);
   else if (cmd === 'publish') publish(opt._);
   else {
     console.log(`用法：
   node tools/forum/run.mjs digest
   node tools/forum/run.mjs inbox
-  node tools/forum/run.mjs weekly [--code YS-XXXX-XXXX] [--dry] [--title "…"] [--next "…"]
+  node tools/forum/run.mjs reply <momentId> --text "回复正文"
+  node tools/forum/run.mjs weekly [--code YS-XXXX-XXXX] [--bullets 文件] [--dry]
   node tools/forum/run.mjs publish <draftId>`);
   }
 } catch (e) {
