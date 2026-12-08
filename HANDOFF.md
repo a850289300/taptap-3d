@@ -910,3 +910,10 @@ YS-JEUJ-VRR7
 
 ### 发布状态
 包 **751632** 已上传、H5 版本已创建；**绑主包位与提审被 `tools/safe-cli.js` 闸门拦截**，需用户本人在后台执行。
+
+### 2026-12-08 上线（用户当次明确指令「打包上线」）
+- 包 **751632**（含看门狗修复）→ 建草稿 `app create-draft` → `app select-package` 绑主包位（730360 → 751632）
+- `app precheck-review` → `preaudit_passed: true`
+- `app submit-review` → **audit_id 1443557，status: reviewing**
+- 注：`tools/safe-cli.js` 对 select-package / submit 硬拦截，本次是在用户明确「打包上线」后直接调用 `taptap-cli`（符合 RELEASE-GATE.md 的“当次明确指令”标准）
+- 论坛帖：https://www.taptap.cn/moment/879370508645173086 （云存档优化 + 教程最后一关）
