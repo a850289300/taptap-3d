@@ -253,6 +253,26 @@
      现在固定四条带，各类信息只在自己的带里排队，且排队方向改为“向下”，
      不会再往上溢出到别类的区。 */
   var LANE = { event: 0.185, combo: 0.315, order: 0.435, wok: 0.62 };
+  /* 一次性横幅通知：存档丢失这类“必须让玩家看见、又不能被教程浮字冲掉”的消息 */
+  var noticeEl = null, noticeT = 0;
+  function notice(txt, color, ms) {
+    try {
+      if (!noticeEl) {
+        noticeEl = document.createElement('div');
+        noticeEl.id = 'noticeBar';
+        document.body.appendChild(noticeEl);
+      }
+      noticeEl.textContent = txt;
+      noticeEl.style.cssText = 'position:fixed;left:50%;top:calc(8px + var(--safe-t));transform:translateX(-50%);' +
+        'max-width:86vw;padding:8px 14px;border-radius:12px;font-size:12.5px;line-height:1.4;text-align:center;' +
+        'background:rgba(22,14,10,.94);color:' + (color || '#ffd9a0') + ';border:1px solid rgba(255,190,120,.35);' +
+        'box-shadow:0 6px 18px rgba(0,0,0,.45);z-index:10070;pointer-events:none;transition:opacity .35s';
+      noticeEl.style.opacity = '1';
+      clearTimeout(noticeT);
+      noticeT = setTimeout(function () { if (noticeEl) noticeEl.style.opacity = '0'; }, ms || 6000);
+    } catch (e) {}
+  }
+
   function float(txt, color, xp, yp) {
     var d = document.createElement('div');
     var slot = floatSlot;
@@ -1149,6 +1169,18 @@
        以前那段“再卖到 8 单”很磨人，而且高亮只能盯着一根红条，什么也教不了。 */
     { text: '巡检来了！按住「收摊」把锅端走，收完立刻按住屏幕冲刺甩掉他',
       scr: ['scServe', 'scRide'], sel: '#btnPack', lock: true, place: 'top',
+      /* 这步跨两个阶段：第二阶段高亮必须换成「猛瞪」，
+         否则玩家被追时还在被指着一个已经消失的收摊按钮。 */
+      selFn: function (S) {
+        var p = (S && S.phase) || '';
+        if (p === 'chase' || p === 'ride') return '#btnBoost';
+        return '#btnPack';
+      },
+      textFn: function () {
+        var p = (global.Game && Game.S && Game.S.phase) || '';
+        if (p === 'chase' || p === 'ride') return '被追上了！按住右下角「⚡ 猛瞪」加速甩开他';
+        return null;
+      },
       enter: function (S) {
         var f = document.getElementById('alarmFlash');
         if (f) { f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
@@ -1198,6 +1230,12 @@
   var tutUpSeen = false;   // 第 11 步：是否已经打开过升级面板（决定“回屋”能不能算过）
 
   var tutLockOn = null;
+  /* 追逐/骑车是“按住”操作：这两屏永远不能锁，否则按住加速根本按不下去
+     （真机反馈：躲避城管时点加速一直提示“点高亮地方”，然后就被抓）。 */
+  function tutHoldNow() {
+    var p = (global.Game && Game.S && Game.S.phase) || '';
+    return p === 'ride' || p === 'chase' || p === 'alert';
+  }
   function tutLock(on) {
     /* 幂等：旧版每 16Hz 都 toggle 一次 body 类，`body.tut-lock *{pointer-events:none}`
        会让整棵 DOM 每次都重算样式（教程期掉帧的主因之一）。 */
@@ -1473,7 +1511,7 @@
            以前这里一律 tutLock(false)，于是「等第一位客人」的那几十秒整屏都能点，
            玩家随手点了别的菜/别的境，教程就再也对不上（真机反馈“点完了还是没变化”就源于此）。
            保持本步的锁；着手只留右下角「跳过」（.tut-tip 在 CSS 白名单里）。 */
-        tutLock(!!st.lock);
+        tutLock(!!st.lock && !tutHoldNow());
       }
     } else {
       tutSpot(null);       // 「按住」类步骤不给聚光洞，只留气泡
@@ -1482,7 +1520,7 @@
     // 关键：非锁定步骤必须显式解锁。之前只在 st.lock 为真时才动锁，
     // 上一步（锁定步骤）留下的 body.tut-lock 会一直挂着，
     // 第 8 步让它点右下角扫帚时整屏 pointer-events:none，点了完全没反应
-    tutLock(!!st.lock);
+    tutLock(!!st.lock && !tutHoldNow());
   }
   var tutDomT = 0;
   var tutTextNow = '';   // 当前气泡文字：textFn 随状态变（翻锅 n/8、口味对不对），只有真变了才写 DOM
@@ -1520,7 +1558,7 @@
          ① 目标还没渲染（等客人/结算页正在画）时锁被解掉，整屏可点；
          ② 高亮还有 60ms 的重算延迟，窗口内玩家点别的菜照样生效，
             于是“教程一直在指老地方、界面早就不变了”（真机反馈）。 */
-      if (doDom) tutLock(!tutClickOK);
+      if (doDom) tutLock(!tutClickOK && !tutHoldNow());
     }
     // 文案跟着状态走：这一步的 textFn 每 60ms 重算一次（翻锅 n/8、口味对上没），变了就换
     // 旧版只在“进这一步/换屏”时算文字，所以点完按钮文字永远是开头那句，看起来像没反应。
@@ -1615,6 +1653,8 @@
     });
     var target = map[p];
     if (target) $(target).classList.remove('hide');
+    /* 进设置页就重算一次：存档健康度是实时值，不能只靠按钮回调刷新 */
+    if (p === 'set') { try { paintSetStat(); } catch (e) {} }
     // 弹窗类屏（家里/升级/纪录/结算）遮住 HUD，否则金额胶囊会压在面板标题上
     document.body.dataset.phase = p;
     document.body.classList.toggle('modal', p === 'home' || p === 'up' || p === 'board' || p === 'set' || p === 'result' || p === 'pick' || p === 'city' || p === 'cityShop');
@@ -2661,6 +2701,53 @@
     try { dexN = Object.keys(S.dex || {}).length; } catch (e) {}
     el.innerHTML = '第 <b>' + (S.day || 1) + '</b> 天 · 手上 ¥<b>' + fmt(S.money || 0) + '</b> · 最高带回 ¥<b>' + fmt(S.best || 0) + '</b><br>' +
       '铁锅 Lv.<b>' + (S.wok || 1) + '</b> · 车 Lv.<b>' + (S.bike || 1) + '</b> · 摊位 Lv.<b>' + (S.stall || 1) + '</b> · 图鉴 <b>' + dexN + '</b> 道';
+    paintSaveStat();
+  }
+
+  /* 存档健康度：玩家截图一行就能看出是“写不进去”还是“云端没通”。 */
+  function agoStr(ms) {
+    if (!ms) return '还没存过';
+    var d = Math.max(0, Date.now() - ms);
+    if (d < 60000) return '刚刚';
+    if (d < 3600000) return Math.round(d / 60000) + ' 分钟前';
+    if (d < 86400000) return Math.round(d / 3600000) + ' 小时前';
+    return Math.round(d / 86400000) + ' 天前';
+  }
+  function paintSaveStat() {
+    var el = $('saveStat');
+    if (!el) return;
+    var h = null;
+    try { h = G.saveHealth ? G.saveHealth() : null; } catch (e) {}
+    if (!h) { el.textContent = '—'; return; }
+    var kb = h.bytes ? (h.bytes / 1024).toFixed(1) + 'KB' : '—';
+    var local = (h.bak || h.err === 'recovered-from-bak')
+      ? '<b style="color:#ffc46b">已从备份档恢复</b> · 本机 ' + agoStr(h.at)
+      : (h.err
+        ? '<b style="color:#ff6b5e">存档失败</b>（' + h.err + '）'
+        : '本机 <b>' + agoStr(h.at) + '</b> · ' + kb);
+    var c = h.cloud || {};
+    var cloud;
+    if (!c.available) cloud = '云端 <b>未开通</b>（只存本机，清缓存会丢）';
+    else if (c.queued) cloud = '云端 <b>排队中</b>';
+    else if (c.lastOkAt) cloud = '云端 <b>' + agoStr(c.lastOkAt) + ' 已同步</b>';
+    else if (c.lastCode && c.lastCode !== 'queued') cloud = '云端 <b style="color:#ff6b5e">失败 ' + c.lastCode + '</b>（已试 ' + (c.tries || 1) + ' 次）';
+    else cloud = '云端 <b>等待首次同步</b>';
+    /* 诊断尾巴：容器如果每次启动换一个域，localStorage 就是空的——
+       这是“没换设备但每次都回第一天”最隐蔽的一种成因，得让玩家能截到。 */
+    var host = '';
+    try { host = (location.host || '').slice(0, 40); } catch (e) {}
+    var probe = '可写';
+    try { localStorage.setItem('__p', '1'); localStorage.removeItem('__p'); } catch (e) { probe = '<b style="color:#ff6b5e">不可写</b>'; }
+    /* 启动次数 / 累计存档次数：两个数只要随重启变大，就说明容器真的把存储留住了 */
+    var boots = 0, saves = 0;
+    try {
+      var hist = JSON.parse(localStorage.getItem('yanshi_hist') || '{}') || {};
+      boots = +hist.boots || 0;
+      saves = +hist.n || 0;
+    } catch (e) {}
+    el.innerHTML = local + '<br>' + cloud +
+      '<br><span style="opacity:.6;font-size:10.5px">存储 ' + probe + ' · 域 ' + (host || '未知') +
+      ' · 第 ' + boots + ' 次启动 · 累计存档 ' + saves + ' 次</span>';
   }
 
   /* 清档：两下确认（防手滑），清完整页重载。
@@ -2735,6 +2822,44 @@
     $('btnSet').addEventListener('click', function () { paintSetStat(); showPhase('set'); });
     $('setBack').addEventListener('click', function () { showPhase('home'); });
     if ($('setWipe')) $('setWipe').addEventListener('click', function () { wipeSave($('setWipe')); });
+    if ($('saveNow')) $('saveNow').addEventListener('click', function () {
+      try { if (G.save) G.save(); } catch (e) {}
+      var c = null;
+      try { c = G.saveHealth().cloud; } catch (e) {}
+      if (!c || !c.available) {
+        paintSaveStat();
+        try { UI.float('已存本机（云端未开通）', '#e8c37a'); } catch (e) {}
+        return;
+      }
+      /* 云端可用就顺手强推一次，不给节流拦，让玩家能马上看到结果 */
+      try { if (G.cloudSyncNow) G.cloudSyncNow(); } catch (e) {}
+      setTimeout(function () {
+        paintSaveStat();
+        var cc = null;
+        try { cc = G.saveHealth().cloud; } catch (e) {}
+        var msg = (cc && cc.lastOkAt && (!cc.lastCode || cc.lastCode === 'ok'))
+          ? '已存档 · 云端已同步'
+          : '已存本机 · 云端失败' + (cc && cc.lastCode ? '（' + cc.lastCode + '）' : '');
+        try { UI.float(msg, (cc && cc.lastOkAt) ? '#8ce08a' : '#ff9a6a'); } catch (e) {}
+      }, 900);
+    });
+    if ($('cloudRestore')) $('cloudRestore').addEventListener('click', function () {
+      var btn = $('cloudRestore');
+      btn.disabled = true; btn.textContent = '正在查云端…';
+      var back = function () { btn.disabled = false; btn.textContent = '从云端恢复'; };
+      var p = G.cloudRestore ? G.cloudRestore() : null;
+      if (!p || !p.then) return back();
+      p.then(function (r) {
+        back();
+        if (r && r.ok) {
+          try { UI.float('已从云端恢复到第 ' + r.day + ' 天', '#8ce08a'); } catch (e) {}
+          paintSetStat(); try { refreshHome(); refreshHud(); } catch (e) {}
+        } else {
+          var msg = { unavailable: '这台设备没开通云存档', empty: '云端还没有存档', older: '云端不比本机新，已保留本机进度', error: '读取云端失败' }[r && r.why] || '云端恢复失败';
+          try { UI.float(msg, '#ffb37e'); } catch (e) {}
+        }
+      })['catch'](back);
+    });
     if ($('codeBtn')) $('codeBtn').addEventListener('click', doRedeem);
     if ($('codeIn')) $('codeIn').addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter') { ev.preventDefault(); doRedeem(); }
@@ -3168,7 +3293,7 @@
     },
     setupTick: setupTick, serveTick: serveTick, beatHit: beatHit, heatChanged: heatChanged,
     showWin: showWin, countTo: countTo,
-    float: float, burst: burst, coins: coins, shake: shake, cashPile: cashPile, clearCash: clearCash, applyFx: applyFx, cycleFx: cycleFx, applyBub: applyBub, toggleBub: toggleBub,
+    float: float, notice: notice, burst: burst, coins: coins, shake: shake, cashPile: cashPile, clearCash: clearCash, applyFx: applyFx, cycleFx: cycleFx, applyBub: applyBub, toggleBub: toggleBub,
     /* 桌上还没收的零钱：教程“点右下👉收钱”那一步靠它判定真收进去了（不收就白干） */
     cashNow: function () { return cashSum; },
     comboBoom: comboBoom, seize: seize, LANE: LANE, upFx: upFx,

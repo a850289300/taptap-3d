@@ -6,6 +6,9 @@
   'use strict';
 
   var SAVE_KEY = 'yanshi_baofu_v2';
+  var CLOUD = { cloud: true };      // save(CLOUD) = 关键节点，顺带推云
+  /* 存档健康度（只存在内存，不写档）：给设置页展示，也方便玩家截图反馈 */
+  var SAVE_HEALTH = { lastOk: 0, bytes: 0, err: '', bak: 0 };
   var D_CITY_NOTE = null;   // 本晚生效的逛街增益
 
   /* ---------------------------------------------------------------- 配置 */
@@ -436,11 +439,25 @@
   }
 
   function load() {
-    try {
-      var raw = global.localStorage && localStorage.getItem(SAVE_KEY);
-      if (!raw) return;
-      applySave(JSON.parse(raw));
-    } catch (e) { /* 坏档就当新档 */ }
+    /* 主键坏（写到一半断电 / 存储被部分清理）也要能退回备份键：
+       旧版只要主键“存在但解析失败”就直接当新档，备份等于白写。 */
+    var ls = global.localStorage;
+    var tryOne = function (key, isBak) {
+      var raw = null;
+      try { raw = ls && ls.getItem(key); } catch (e) { return false; }
+      if (!raw) return false;
+      try {
+        var o = JSON.parse(raw);
+        if (!isBak && !o.t) return false;      // 没时间戳 = 不是我们写的档，继续试备份
+        applySave(o);
+        SAVE_HEALTH.bytes = raw.length;
+        SAVE_HEALTH.lastOk = +o.t || Date.now();   // “上次存档”要显示档里的时间
+        if (isBak) { SAVE_HEALTH.bak = 1; SAVE_HEALTH.err = 'recovered-from-bak'; }
+        return true;
+      } catch (e) { return false; }
+    };
+    if (tryOne(SAVE_KEY, false)) return;
+    tryOne(SAVE_KEY + '_bak', true);
   }
 
   /* 连签：按真实日期算，断了从 1 重开。奖励不改核心节奏，只是给「明天再来」一个理由 */
@@ -467,7 +484,7 @@
     var PAY = [0, 150, 220, 300, 400, 520, 660, 900];
     var pay = PAY[Math.min(7, S.streak)] || 150;
     S.money += pay;
-    save();
+    save(CLOUD);
     return { day: S.streak, pay: pay };
   }
 
@@ -526,8 +543,12 @@
     } catch (e) { return null; }
   }
 
-  function save() {
+  /* save(CLOUD) 才推云；不带参数 = 只落本地。
+     云推送的 60s 节流是平台硬限制（超了 400001），所以只给关键节点用，
+     战术动作（换动效、记提示、看广告…）一律只写本地，不占云端配额。 */
+  function save(opts) {
     var obj = null;
+    var json = null;
     try {
       obj = {
         money: Math.round(S.money), day: S.day, rep: Math.round(S.rep),
@@ -542,10 +563,43 @@
         seenTip: S.seenTip || {},
         t: Date.now(), playtime: Math.round((S.playSec || 0))
       };
-      localStorage.setItem(SAVE_KEY, JSON.stringify(obj));
-    } catch (e) { /* 隐私模式忽略 */ }
-    // 云存档：60s 节流在 Cloud 内部，失败静默（本地档永远在）
-    if (obj && global.Cloud && Cloud.push) { try { Cloud.push(obj); } catch (e) {} }
+      json = JSON.stringify(obj);
+      /* 体积：存档是固定字段对象，正常 0.6KB 左右；兑换记录按实际发过的码数量增长（几十个码也就几 KB），不做裁剪。
+         只保留一个极端的保险：真超过 32KB（几乎不可能）才丢弃已看过的提示记录，绝不动兑换记录。 */
+      if (json.length > 32768) {
+        try { obj.seenTip = {}; json = JSON.stringify(obj); } catch (e6) {}
+      }
+      localStorage.setItem(SAVE_KEY, json);
+      SAVE_HEALTH.lastOk = Date.now(); SAVE_HEALTH.bytes = json.length; SAVE_HEALTH.err = '';
+      /* 备份键双写：任何一坑坏了另一半还能救 */
+      try { localStorage.setItem(SAVE_KEY + '_bak', json); } catch (e2) {}
+      /* 历史峰值（独立键）：用来发现“进度回退”——存档被清/被旧档盖回去时不会默默变新开局 */
+      try {
+        var h = JSON.parse(localStorage.getItem('yanshi_hist') || '{}') || {};
+        h.maxDay = Math.max(+h.maxDay || 0, S.day || 1);
+        h.maxMoney = Math.max(+h.maxMoney || 0, Math.round(S.money || 0));
+        h.n = (+h.n || 0) + 1;
+        localStorage.setItem('yanshi_hist', JSON.stringify(h));
+      } catch (e3) {}
+    } catch (e) {
+      /* 写不进去（无痕/配额满/容器禁存储）必须留痕，否则玩家“存档没了”我们无感 */
+      SAVE_HEALTH.err = (e && (e.name || 'Error')) + ':' + (e && e.message ? String(e.message).slice(0, 60) : 'write');
+    }
+    if (obj && opts && opts.cloud && global.Cloud && Cloud.push) {
+      try { Cloud.push(obj, !!opts.force); } catch (e) {}
+    }
+    return obj;
+  }
+
+  /** 手动同步：绕过节流，直接把当前进度推到云端（设置页按钮用） */
+  function cloudSyncNow() {
+    if (!global.Cloud || !Cloud.available || !Cloud.available()) {
+      return Promise.resolve({ ok: false, why: 'unavailable' });
+    }
+    var obj = null;
+    try { obj = save({ cloud: true, force: true }); } catch (e) {}
+    if (obj && global.Cloud.stat) { /* 推送结果在面板上看 */ }
+    return Promise.resolve({ ok: true });
   }
 
   /* 兑换码：真伪判定在 ui.js（它算哈希），这里只负责「落账 + 防重用」。
@@ -558,11 +612,13 @@
     var gift = Math.max(0, +((global.CODES && global.CODES.gift) || 50000));
     S.codes[hash] = Date.now();
     S.money += gift;
-    save();
+    save(CLOUD);
     return { ok: true, gift: gift };
   }
 
   function reset() {
+    /* 主动清档：历史峰值也要清，否则下次开局会误报“进度回退” */
+    try { global.localStorage && localStorage.removeItem('yanshi_hist'); } catch (e0) {}
     S.money = 0; S.day = 1; S.rep = 60; S.bike = 1; S.wok = 1; S.stall = 1; S.deco = 1;
     S.shop = 0; S.best = 0; S.board = []; S.firstRun = true; S.goal = 0; S.won = 0;
     S.ach = {}; S.dex = {}; S.cleanDays = 0; S.dgoalDone = 0; S.boostNext = 0;
@@ -572,7 +628,7 @@
     // 清档必须把教学保护、上局战绩、逛街名额一起清，否则新档没有新手保护
     S.tutDone = false; S.lastCarry = 0; S.cityDay = 0; S.cityBoughtDay = 0;
     S.firstRun = true; S.lastResult = null; D = null; lastResult = null;
-    save();
+    save(CLOUD);
     if (World.applyUpgrades) World.applyUpgrades(S);
   }
 
@@ -1743,7 +1799,7 @@
       }
     } catch (e) {}
     try { SFX.sizzle(0); SFX.sfx('cash'); } catch (e) {}
-    save();
+    save(CLOUD);            // 夜晚结算：最关键的一次，必推云
     submitScore(carry);
     if (justWon) {
       setTimeout(function () {
@@ -1781,7 +1837,7 @@
     };
     S.pendingNight = null;
     setPhase('result');
-    save();
+    save(CLOUD);
     submitScore(carry);
     try { UI.showResult(lastResult); } catch (e) {}
   }
@@ -1800,7 +1856,7 @@
     lastResult.carry += add;
     lastResult.net += add;
     if (lastResult.carry > S.best) S.best = lastResult.carry;
-    save();
+    save(CLOUD);
     UI.showResult(lastResult);
   }
 
@@ -1809,7 +1865,7 @@
     if (!lastResult || lastResult.adBoost) return;
     lastResult.adBoost = true;
     S.boostNext = 1;
-    save();
+    save(CLOUD);
     UI.float('明晚客流 +15%', '#7fd07f', 0.5, 0.3);
     UI.showResult(lastResult);
   }
@@ -1823,7 +1879,7 @@
     if (!canAdTrafficNow()) return false;
     S.boostNext = 1;            // buildDay 会消费成 boostMul = 1.15
     S.adTrafficDay = S.day;
-    save();
+    save(CLOUD);
     UI.float('今晚客流 +15%', '#7fd07f', 0.5, 0.3);
     try { SFX.sfx('bell'); } catch (e) {}
     return true;
@@ -1850,7 +1906,7 @@
     lastResult.carry += back;
     lastResult.fine -= back;
     lastResult.net += back;
-    save();
+    save(CLOUD);
     UI.float('赎回 ' + fmtMoney(back), '#7fd07f', 0.5, 0.3);
     UI.showResult(lastResult);
   }
@@ -1860,7 +1916,7 @@
     // 注意：不能在这里清 boostNext——结算页看广告拿的 +15% 就是靠它，
     // 清在 startDay 消费（见 applyMods 前的 if (S.boostNext)）
     rollDaily();
-    save();
+    save(CLOUD);
     setPhase('home');
     UI.refreshHome();
   }
@@ -1902,7 +1958,7 @@
     if (S.money < cost) return false;
     S.money -= cost;
     S[key] = lv + 1;
-    save();
+    save(CLOUD);
     if (World.applyUpgrades) World.applyUpgrades(S);
     try { SFX.sfx('upgrade'); } catch (e) {}
     try {
@@ -2001,7 +2057,7 @@
       return false;
     }
     S.money -= c.cost;
-    save();
+    save(CLOUD);
     // 有 minigame 的店：付完钱先玩一把，玩得好明天效果更强
     if (MINI[c.id] && UI.showMini) { UI.showMini(c.id); return true; }
     return finishBuy(0, 0);
@@ -2015,7 +2071,7 @@
     if (extra > 0) { S.money += extra; UI.float('+' + extra, '#ffd47e'); }
     S.cityBuff = { id: c.id, name: c.name, mul: 1, tx: c.tx, buff: c.buff };
     S.cityBoughtDay = S.day;
-    save();
+    save(CLOUD);
     pendingShop = null;
     if (D) { D.cityId = null; D.cityInfo = null; }
     setPhase('city');
@@ -2057,11 +2113,21 @@
       document.addEventListener('visibilitychange', function () {
         hidden = !!(document.hidden || document.visibilityState === 'hidden');
         lastT = 0;                 // 回来时不让 dt 爆掉
+        /* 切后台 = 随时可能被系统回收：先落盘（只写本地，不占云配额） */
+        if (hidden) { try { save(); } catch (e) {} }
       });
+      /* pagehide/beforeunload：关页面、切 App、被容器销毁都要最后存一次 */
+      /* 关页面/切 App：本地必存，云端顺手强推一次（被限频也无所谓，本地已是真值） */
+      document.addEventListener('pagehide', function () { try { save({ cloud: true, force: true }); } catch (e) {} });
     }
     if (global.addEventListener) {
       global.addEventListener('blur', function () { hidden = true; lastT = 0; });
       global.addEventListener('focus', function () { hidden = false; lastT = 0; });
+      global.addEventListener('pagehide', function () { try { save(); } catch (e) {} });
+    }
+    /* 低频自动存档：防 WebView 被系统无声回收（内存不足时很常见） */
+    if (global.setInterval) {
+      setInterval(function () { if (!hidden) { try { save(); } catch (e) {} } }, 20000);
     }
   }
 
@@ -2470,10 +2536,63 @@
      目的：新手第一晚必须是赢的，输赢要等他懂了规则之后再谈。 */
   function tutSafe() { return !S.tutDone && (S.day || 1) <= 1; }
 
-  function tutDone() { S.tutDone = true; save(); }
+  function tutDone() { S.tutDone = true; save(CLOUD); }
+
+  /** 存档健康度：给设置页显示（本地写没写进去、云端通不通） */
+  function saveHealth() {
+    var c = { available: false, lastOkAt: 0, lastCode: '', queued: false };
+    try {
+      if (global.Cloud && Cloud.probe) c.available = !!Cloud.probe().available;
+      if (global.Cloud && Cloud.stat) {
+        var s = Cloud.stat();
+        c.lastOkAt = s.lastOkAt || 0; c.lastCode = s.lastCode || ''; c.queued = !!s.queued; c.tries = s.tries || 0;
+      }
+    } catch (e) {}
+    return { at: SAVE_HEALTH.lastOk, bytes: SAVE_HEALTH.bytes, err: SAVE_HEALTH.err, bak: SAVE_HEALTH.bak, cloud: c };
+  }
+
+  /** 手动从云端拉回（本地被清后的救命口）：只在云端更新时覆盖 */
+  function cloudRestore() {
+    if (!global.Cloud || !Cloud.available || !Cloud.available()) {
+      return Promise.resolve({ ok: false, why: 'unavailable' });
+    }
+    return Cloud.pull().then(function (remote) {
+      if (!remote || !isFinite(+remote.t)) return { ok: false, why: 'empty' };
+      var localT = 0;
+      try {
+        var raw = global.localStorage && localStorage.getItem(SAVE_KEY);
+        if (raw) localT = +JSON.parse(raw).t || 0;
+      } catch (e) {}
+      if (+remote.t <= localT) return { ok: false, why: 'older', localT: localT, remoteT: +remote.t };
+      applySave(remote);
+      save();                     // 只落本地：这次刚从云端下来，不用回声
+      try { if (UI && UI.afterCloudMerge) UI.afterCloudMerge(); } catch (e) {}
+      return { ok: true, day: +remote.day || 1, money: Math.round(+remote.money || 0) };
+    })['catch'](function () { return { ok: false, why: 'error' }; });
+  }
 
   function boot() {
     load();
+    /* 存栏丢失探测：曾经玩过（yanshi_ever）但本机读不到档 →
+       多半是本机存储被清 / 换了容器 / 无痕模式。绝不能假装新手，否则玩家只看到“又回第一天”。 */
+    var lostSave = false;
+    var rolledBack = 0;              // 历史最高天数（进度回退检测）
+    try {
+      var ls = global.localStorage;
+      if (ls) {
+        if (!ls.getItem(SAVE_KEY) && ls.getItem('yanshi_ever')) lostSave = true;
+        if (!ls.getItem('yanshi_ever')) { try { ls.setItem('yanshi_ever', '1'); } catch (e3) {} }
+        try {
+          var hist = JSON.parse(ls.getItem('yanshi_hist') || '{}') || {};
+          var maxD = +hist.maxDay || 0;
+          if (maxD > (S.day || 1) + 1) rolledBack = maxD;
+          /* 启动计数：存储真能留住的话，这个数会随每次启动 +1；
+             总是 1 → 容器的存储根本没持久化（跟“换域”效果一样，但原因不同） */
+          hist.boots = (+hist.boots || 0) + 1;
+          try { ls.setItem('yanshi_hist', JSON.stringify(hist)); } catch (e5) {}
+        } catch (e4) {}
+      }
+    } catch (e2) {}
     cloudBoot();      // 异步，不阻塞开屏
     bindLifecycle();
     rollDaily();
@@ -2483,7 +2602,7 @@
     setPhase('home');
     UI.boot();
     // 上次没摆完就退出了（刷新 / 被系统回收）：当场补结算，不让一晚白干
-    if (S.pendingNight) { try { settleAbandoned(S.pendingNight); } catch (e) { S.pendingNight = null; save(); } }
+    if (S.pendingNight) { try { settleAbandoned(S.pendingNight); } catch (e) { S.pendingNight = null; save(CLOUD); } }
     // 连签：UI 就绪后再飘字，不然被开屏盖住
     var dk = checkDaily();
     if (dk) {
@@ -2515,8 +2634,21 @@
         });
       }
     } catch (e) {}
-    // 正常启动：回到首页 + 首次玩家跑教程（Gemini 为了自测把它改成了直进炒菜沙盘，已恢复）
+    // 正常启动：回到首页 + 首次玩家跑教程
+    if (lostSave) {
+      /* 先试云端：能拉回来就当什么都没发生；拉不回来就给玩家一个明确解释 */
+      cloudRestore().then(function (r) {
+        try {
+          if (r && r.ok) { UI.notice('已从云端恢复：第 ' + r.day + ' 天', '#9ce39a', 5000); return; }
+          UI.notice('本机存档被清掉了（清缓存/无痕/换容器），云端没有备份 → 新开局', '#ff9b8a', 8000);
+        } catch (e) {}
+      });
+    }
     if (S.phase !== 'result') maybeTutorial();
+    if (rolledBack) {
+      /* 档里只有第 S.day 天，但历史最高已经到过第 rolledBack 天 → 这不是新开局，是档回退了 */
+      try { UI.notice('进度回退：现在是第 ' + (S.day || 1) + ' 天，你最高到过第 ' + rolledBack + ' 天（本机存储被清理过）', '#ffb37e', 9000); } catch (e) {}
+    }
     lastT = 0;
     raf = requestAnimationFrame(loop);
     var ld = document.getElementById('loading');
@@ -2583,7 +2715,7 @@
     },
     mods: mods, judgeWin: judgeWin, band: band, fmt: fmtMoney, repMul: repMul, comboMult: comboMult, comboTip: comboTip,
     clearLitter: clearLitter, sweep: clearLitter,
-    save: save, load: load, redeem: redeem, cloudBoot: cloudBoot, haptic: haptic, bindLifecycle: bindLifecycle, tutDone: tutDone, refreshHome: function () { UI.refreshHome(); },
+    save: save, load: load, redeem: redeem, cloudBoot: cloudBoot, cloudRestore: cloudRestore, cloudSyncNow: cloudSyncNow, saveHealth: saveHealth, haptic: haptic, bindLifecycle: bindLifecycle, tutDone: tutDone, refreshHome: function () { UI.refreshHome(); },
     tutSafe: tutSafe,
     day: function () { return D; },
     now: nowMs,                 // 玩法时钟（ms）：flip/fry 窗口、出锅速度分都用它，advanceTime 快进时同源

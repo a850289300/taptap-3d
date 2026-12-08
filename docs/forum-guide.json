@@ -1,0 +1,493 @@
+[
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "一句话概括：这是一款夜市铁锅摊的经营模拟，你要在「备菜 → 下锅 → 控火 → 撒料 → 交单」这条循环里越做越快，一边躲巡检、一边把客人喂饱，最后从一口铁锅干到盘下店面。"
+   }
+  ]
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "新手最容易翻车的地方不是手慢，而是顺序错了。下面这份按真实机制写，照着做基本不会亏本。"
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "children": [
+   {
+    "text": "一、开局三分钟：先活下来"
+   }
+  ],
+  "info": {
+   "level": 2
+  }
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "第一晚只用管一道菜——铁锅炒饭（150 块）。它不需要备菜，点一下就能下锅，是唯一一道「手把手教你炒」的菜。"
+   }
+  ]
+ },
+ {
+  "type": "list",
+  "children": [
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "点菜架选炒饭 → 下锅。别急着出锅，看锅底那条火候条，绿色区间出锅最稳。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "出锅前看客人要的辣度（0～3 颗辣椒）和加料（鸡蛋 / 葱花 / 辣椒），点气泡补上。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "端到客人面前交单收钱。连击不断会有小费，连击断了重来。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   }
+  ]
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "第一晚目标不是赚钱，是别被抓、别炒糊、别让客人跑单。做到这三点，明早就能带着钱回家升级。"
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "children": [
+   {
+    "text": "二、备菜台：不备菜就下锅，会被拦下来"
+   }
+  ],
+  "info": {
+   "level": 2
+  }
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "从第二道菜开始，砧板就是你的主战场。每道菜上砧板后要「处理到位」才能下锅，没处理直接点下锅，系统会提示你这道菜要先切 / 打蛋 / 过水。"
+   }
+  ]
+ },
+ {
+  "type": "list",
+  "children": [
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "切：点一下砧板，1 变 2 段；再点变 4 段；再点变 8 段。切得越细，起手熟度越高、出锅评分越好。没有计时条，也没有「切坏了」，放心点。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "打蛋：烤冷面这类要打蛋，点两下，蛋壳破 → 蛋液打散，蛋液打得越散越好。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "过水：炒面、酸辣粉要先过水，点两下，干 → 散 → 沥干滴水。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "抹膜 / 开壳：铁板鱿鱼抹掉那层膜、蒜蓉扇贝敲开壳，各点一下。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   }
+  ]
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "判断标准很简单：砧板上那坨东西「看起来能下锅了」就对了——豆角还是一整根就别下，豆腐还是整块也别下。"
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "children": [
+   {
+    "text": "三、火候：窗口比你想象的宽"
+   }
+  ],
+  "info": {
+   "level": 2
+  }
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "火候条从生到糊是一条连续带子，绿色区间就是「刚好」。生一点还能补救（多翻两下），过了就出糊味，掉价而且会飘提示。"
+   }
+  ]
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "技巧：备菜阶段就把料切好、加料先点好，下锅后你只盯火候条一件事。手忙脚乱基本都是「下锅了才开始找料」造成的。"
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "children": [
+   {
+    "text": "四、撒料：照单子来，别自作聪明"
+   }
+  ],
+  "info": {
+   "level": 2
+  }
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "每位客人点的辣度和加料都印在气泡上。辣度不够会被退，撒多了也会被吐槽。加料能加价，但客人没要就别加——那不是加分项，是浪费。"
+   }
+  ]
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "熟客会记住你的手艺：同一道菜做得好，他会常来，点单更爽快，容错也更高。老客越来越多的时候，你会发现收入曲线是往上抬的。"
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "children": [
+   {
+    "text": "五、顾客：一个接一个，不用管后面排队"
+   }
+  ],
+  "info": {
+   "level": 2
+  }
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "这一版是「串行下单」：前一位的菜没交上去，后面的人只是等着，不会因为你慢就走人。所以别慌，专心把手上这盘做好。"
+   }
+  ]
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "但如果锅里一直空着，客流会慢慢变少——空锅是最亏的状态。"
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "children": [
+   {
+    "text": "六、巡检：听到嘟嘟嘟，先按住收摊"
+   }
+  ],
+  "info": {
+   "level": 2
+  }
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "顶部红条亮起、喇叭响三声，就是巡检来了。这时候不要炒菜了：按住「收摊」，把锅端走，然后骑车跑。"
+   }
+  ]
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "被抓住的代价很直接——今晚的流水没收，白干一晚。所以宁可少做一单，也别赌那三秒。"
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "children": [
+   {
+    "text": "七、升级顺序（个人建议）"
+   }
+  ],
+  "info": {
+   "level": 2
+  }
+ },
+ {
+  "type": "list",
+  "children": [
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "三轮车 → 先解决「跑得掉」。被抓一次亏的钱，够买好几次升级。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "铁锅 → 火候窗口更宽，容错直接上一个台阶。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "折叠摊 → 出摊更快，能多接几单。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "盘店 → 终极目标，租金换稳定客流，后面基本就是躺着数钱。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "children": [
+   {
+    "text": "八、菜谱与解锁（价越高越难伺候）"
+   }
+  ],
+  "info": {
+   "level": 2
+  }
+ },
+ {
+  "type": "list",
+  "children": [
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "第 0 天就有：铁锅炒饭 150（免备菜）、爆炒河粉 260（切）、铁板鱿鱼 400（抹膜）"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "第 1～2 天：烤冷面 185（打蛋）、豉油炒面 300（过水）、臭豆腐 330（切）"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "第 3～4 天：干煮豆角 360（切）、酸辣粉 390（过水）、麻婆豆腐 450（切 8 段）"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "第 5～8 天：辣子鸡 540（切 8 段）、蒜蓉扇贝 660（开壳）、铁板牛柳 800（切 8 段）"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   }
+  ]
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "贵的菜不是无脑上：切 8 段要多点三下，手慢的时候反而拖节奏。先把自己熟练的几道做成「肌肉记忆」，再往贵的换。"
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "children": [
+   {
+    "text": "九、五条老手心得"
+   }
+  ],
+  "info": {
+   "level": 2
+  }
+ },
+ {
+  "type": "list",
+  "children": [
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "空锅=亏钱。手空下来立刻下一单。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "备菜永远先做，下锅只是最后一步。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "连击小费很香，别为了多加一个料断掉节奏。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "巡检红条一响，先收摊再心疼。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   },
+   {
+    "type": "list-item",
+    "children": [
+     {
+      "text": "每晚结算看一眼「带回」和「场地费」，算清楚哪种摊位真的在赚。"
+     }
+    ],
+    "info": {
+     "li-level": 1
+    }
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "children": [
+   {
+    "text": "最后"
+   }
+  ],
+  "info": {
+   "level": 2
+  }
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "这游戏目前还在持续更新，玩法、手感、配音都在改。遇到 bug 或者觉得哪里别扭，直接在论坛反馈帖里说，我会盯着改。"
+   }
+  ]
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "祝你早日从一口铁锅，干到盘下半条街。"
+   }
+  ]
+ }
+]

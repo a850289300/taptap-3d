@@ -1,0 +1,143 @@
+[
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "夜市开张了。这一版把备菜、火候、撒料、躲巡检串成了一条完整的摊子生意，后面还会陆续往里加东西——现在最想知道的是，你玩到哪一步觉得别扭。"
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "info": {
+   "level": 2
+  },
+  "children": [
+   {
+    "text": "你可以做两件事"
+   }
+  ]
+ },
+ {
+  "type": "list",
+  "children": [
+   {
+    "type": "list-item",
+    "info": {
+     "li-level": 1
+    },
+    "children": [
+     {
+      "text": "报问题：卡住、没声音、按钮点不动、画面怪 —— 回帖带上「机型 + 在哪一步 + 截图」，我定位最快"
+     }
+    ]
+   },
+   {
+    "type": "list-item",
+    "info": {
+     "li-level": 1
+    },
+    "children": [
+     {
+      "text": "提建议：哪道菜手感不爽、哪个界面看不懂、想加什么玩法，直接说"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "info": {
+   "level": 2
+  },
+  "children": [
+   {
+    "text": "每周五发兑换码"
+   }
+  ]
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "每周五 20:00 更新一枚兑换码，每个 ¥50,000，每个账号限领一次。"
+   }
+  ]
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "兑换路径：游戏内 设置 → 兑换码 → 输入 → 兑换。前期先发金币，后面再加限定锅具和皮肤。"
+   }
+  ]
+ },
+ {
+  "type": "heading",
+  "info": {
+   "level": 2
+  },
+  "children": [
+   {
+    "text": "当前正在改"
+   }
+  ]
+ },
+ {
+  "type": "list",
+  "children": [
+   {
+    "type": "list-item",
+    "info": {
+     "li-level": 1
+    },
+    "children": [
+     {
+      "text": "备菜台手感（切菜 / 打蛋 / 过水 / 抹膜）"
+     }
+    ]
+   },
+   {
+    "type": "list-item",
+    "info": {
+     "li-level": 1
+    },
+    "children": [
+     {
+      "text": "顾客配音与夜市场景声"
+     }
+    ]
+   },
+   {
+    "type": "list-item",
+    "info": {
+     "li-level": 1
+    },
+    "children": [
+     {
+      "text": "结算页信息排版"
+     }
+    ]
+   },
+   {
+    "type": "list-item",
+    "info": {
+     "li-level": 1
+    },
+    "children": [
+     {
+      "text": "巡检节奏与逃跑手感"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "type": "paragraph",
+  "children": [
+   {
+    "text": "改完会在本帖下面汇报进度。关注 + 回帖就行。"
+   }
+  ]
+ }
+]

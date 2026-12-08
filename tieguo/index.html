@@ -1524,6 +1524,13 @@ body.fx-off .tut-hl::after{animation:none!important}
     <div class="set-row">
       <div><b>现在的进度</b><small id="setStat" class="set-stat">—</small></div>
     </div>
+    <div class="set-row" style="flex-direction:column;align-items:stretch;gap:6px">
+      <div><b>存档</b><small id="saveStat" class="set-stat">—</small></div>
+      <div class="code-row">
+        <button class="btn ghost" id="saveNow" style="flex:0 0 auto">立即存档</button>
+        <button class="btn ghost" id="cloudRestore" style="flex:1">从云端恢复</button>
+      </div>
+    </div>
     <div class="set-row">
       <div><b>画面提示</b><small>关掉后备菜只剩食材和刀，不显示文字和操作说明。</small></div>
       <button class="btn ghost" id="bubBtn">开</button>

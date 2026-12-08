@@ -20,8 +20,15 @@
   var FILE = 'tieguo_save.json';
   var MIN_PUSH_GAP = 60000;            // 官方限制每分钟 1 次
   var _lastPushAt = 0;
+  var _lastTryAt = 0;                  // 上次“尝试”推送的时间（节流用，不管成败）
   var _uuid = null;                    // 已有存档的 uuid，push 时优先 updateArchive
   var _busy = false;
+  /* 存档健康度：给设置页显示用，也让“云端到底有没有在同步”可查 */
+  var _stat = { lastOkAt: 0, lastCode: '', lastAt: 0, tries: 0 };
+  var _pending = null;                 // 被节流掉的关键推送，冷却后自动补发
+  var _pendingAt = 0;                  // 排队的时刻（面板上“排队中”只在这段时间内显示）
+  var _retry = 0;                      // 补发失败重试次数（5s/15s/60s 退避，最多 3 次）
+  var _timer = null;
 
   function mgr() {
     if (global.tap && typeof global.tap.getCloudSaveManager === 'function') return global.tap.getCloudSaveManager();
@@ -37,17 +44,64 @@
   }
   function available() { return !!(mgr() && fsm() && dataPath()); }
 
+  /** 冷却到点后把被节流的那次推送补上（关键节点不丢，只是晚一分钟） */
+  function scheduleFlush(gap) {
+    if (_timer || !_pending) return;
+    var wait = gap || (Math.max(0, MIN_PUSH_GAP - (Date.now() - _lastTryAt)) + 500);
+    _timer = setTimeout(function () {
+      _timer = null;
+      var d = _pending; _pending = null;
+      if (!d) return;
+      push(d).then(function (r) {
+        if (r && r.ok) { _retry = 0; return; }
+        _retry++;
+        if (_retry > 3) { _retry = 0; _pending = null; return; }   // 放弃，等下一个关键节点再来
+        _pending = d; _pendingAt = Date.now();
+        scheduleFlush([5000, 15000, 60000][_retry - 1]);
+      }, function () {
+        _retry++;
+        if (_retry > 3) { _retry = 0; _pending = null; return; }
+        _pending = d; _pendingAt = Date.now();
+        scheduleFlush([5000, 15000, 60000][_retry - 1]);
+      });
+    }, wait);
+  }
+
   /** 本地写文件 → 上传/更新云端 */
-  function push(data) {
+  function push(data, force) {
     if (!available() || _busy) return Promise.resolve({ ok: false, error: { code: 'unavailable' } });
     var now = Date.now();
-    if (now - _lastPushAt < MIN_PUSH_GAP) return Promise.resolve({ ok: false, error: { code: 'throttled' } });
-    _lastPushAt = now;
+    if (!force && now - _lastTryAt < MIN_PUSH_GAP) {
+      /* 关键节点：不丢弃，排进补发队列；战术操作不会有 cloud 标记，压根不走这里 */
+      _pending = data;
+      _pendingAt = now;
+      scheduleFlush();
+      _stat.lastCode = 'queued';
+      _stat.lastAt = now;
+      return Promise.resolve({ ok: false, error: { code: 'queued' } });
+    }
+    _lastTryAt = now;
+    _stat.tries = (_stat.tries || 0) + 1;
     _busy = true;
+    /* 看门狗：SDK 半天不回回调的话，_busy 会永久卡住，后面永远“等待首次同步” */
+    var wd = setTimeout(function () {
+      if (!_busy) return;
+      _busy = false;
+      _stat.lastCode = 'timeout';
+      _stat.lastAt = Date.now();
+    }, 8000);
 
     var path = dataPath();
     var body = JSON.stringify(data);
     return new Promise(function (resolve) {
+      var bail = function (tag, err) {
+        clearTimeout(wd);
+        _busy = false;
+        _stat.lastCode = tag + (err && (err.message || err.name) ? ':' + String(err.message || err.name).slice(0, 24) : '');
+        _stat.lastAt = Date.now();
+        resolve({ ok: false, error: { code: _stat.lastCode } });
+      };
+      try {
       fsm().writeFile({
         filePath: path,
         data: body,
@@ -60,11 +114,20 @@
           };
           var m = mgr();
           var done = function (r) {
+            clearTimeout(wd);
             _busy = false;
             if (r && r.uuid) _uuid = r.uuid;
+            _lastPushAt = Date.now();
+            _stat.lastOkAt = _lastPushAt; _stat.lastAt = _lastPushAt; _stat.lastCode = 'ok';
             resolve({ ok: true, data: r });
           };
-          var fail = function (e) { _busy = false; resolve({ ok: false, error: e || {} }); };
+          var fail = function (e) {
+            clearTimeout(wd);
+            _busy = false;
+            _stat.lastCode = (e && (e.errCode || e.code)) || 'fail';
+            _stat.lastAt = Date.now();
+            resolve({ ok: false, error: e || {} });
+          };
           if (_uuid) {
             m.updateArchive({ archiveUUID: _uuid, archiveMetaData: meta, archiveFilePath: path,
               success: done, fail: function (e) {
@@ -76,8 +139,9 @@
             m.createArchive({ archiveMetaData: meta, archiveFilePath: path, success: done, fail: fail });
           }
         },
-        fail: function (e) { _busy = false; resolve({ ok: false, error: e || {} }); }
+        fail: function (e) { clearTimeout(wd); _busy = false; _stat.lastCode = (e && (e.errCode || e.code)) || 'write-fail'; _stat.lastAt = Date.now(); resolve({ ok: false, error: e || {} }); }
       });
+      } catch (err) { bail('throw', err); }
     });
   }
 
@@ -126,5 +190,16 @@
     };
   }
 
-  global.Cloud = { available: available, push: push, pull: pull, probe: probe, SLOT: SLOT };
+  /* 退出/切后台时的最后一搏：手里还有待发数据就直接推，不排队等窗口 */
+  function flushNow() {
+    if (!_pending || !available()) return Promise.resolve({ ok: false });
+    var d = _pending; _pending = null; _pendingAt = 0; _retry = 0;
+    try { return push(d, true); } catch (e) { return Promise.resolve({ ok: false }); }
+  }
+
+  function stat() {
+    return { lastOkAt: _stat.lastOkAt, lastAt: _stat.lastAt, lastCode: _stat.lastCode, tries: _stat.tries || 0, queued: !!_pending && (Date.now() - _pendingAt < 20000) };
+  }
+
+  global.Cloud = { available: available, push: push, pull: pull, probe: probe, stat: stat, flushNow: flushNow, SLOT: SLOT };
 })(window);
