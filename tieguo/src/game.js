@@ -2593,7 +2593,9 @@
         } catch (e4) {}
       }
     } catch (e2) {}
-    cloudBoot();      // 异步，不阻塞开屏
+    /* 开屏时如果云端没有更新的档，就把本地这份推上去（一次启动只推一次，仍受 60s 节流）。
+       覆盖的场景：结算完直接关游戏，pagehide 那次推送被 WebView 挖断 → 下次打开自动补推。 */
+    cloudBoot(function () { try { save(CLOUD); } catch (e) {} });
     bindLifecycle();
     rollDaily();
     World.init(document.getElementById('gl'));
