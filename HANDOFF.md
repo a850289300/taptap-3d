@@ -917,3 +917,11 @@ YS-JEUJ-VRR7
 - `app submit-review` → **audit_id 1443557，status: reviewing**
 - 注：`tools/safe-cli.js` 对 select-package / submit 硬拦截，本次是在用户明确「打包上线」后直接调用 `taptap-cli`（符合 RELEASE-GATE.md 的“当次明确指令”标准）
 - 论坛帖：https://www.taptap.cn/moment/879370508645173086 （云存档优化 + 教程最后一关）
+
+### 2026-12-08 开屏补推的守卫（重要教训）
+- 初版 `cloudBoot(function(){ save(CLOUD); })` 有反向风险：**拉取失败时会把本地空档推上去覆盖云端进度**。
+- 修法两层：
+  1. `tieguo/src/cloud.js`：`pull()` 失败路径统一 `resolve(FAIL)`（`var FAIL = { __fail: 1 }`），与“云端确实没档(null)”区分开；
+  2. `tieguo/src/game.js`：`cloudBoot(done)` 回调改为 `done(merged, why)`，`why ∈ merged|stale|empty|fail`；开屏补推只在 `why !== 'fail'` 时执行。
+- 实测（假 tap 环境，`tools/_cloudboot.mjs` 用完已删）：fail → 0 次写云；empty → 1 次；older → 1 次。
+- 包 **752719** 已上传（未绑版本、未提审；751632 审核中）。

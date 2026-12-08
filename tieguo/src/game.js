@@ -490,23 +490,27 @@
 
   /* 云存档：本地先起，云端只覆盖「更新的那份」；任何失败都不阻塞开局 */
   var _cloudTried = false;
+  /* done(merged, why)：why = 'merged' | 'stale'（本地更新）| 'empty'（云端无档）| 'fail'（拉取失败/无云）
+     调用方只有在 why !== 'fail' 时才能补推：拉取失败时本地可能是重装后的空档，
+     此时推送会拿空档覆盖云端进度，宁可不推。 */
   function cloudBoot(done) {
-    if (_cloudTried) { if (done) done(false); return; }
+    if (_cloudTried) { if (done) done(false, 'fail'); return; }
     _cloudTried = true;
-    if (!global.Cloud || !Cloud.available || !Cloud.available()) { if (done) done(false); return; }
+    if (!global.Cloud || !Cloud.available || !Cloud.available()) { if (done) done(false, 'fail'); return; }
     Cloud.pull().then(function (remote) {
-      if (!remote || !isFinite(+remote.t)) { if (done) done(false); return; }
+      if (remote && remote.__fail) { if (done) done(false, 'fail'); return; }   // 拉取失败：不当作“云端无档”
+      if (!remote || !isFinite(+remote.t)) { if (done) done(false, 'empty'); return; }
       var localT = 0;
       try {
         var raw = global.localStorage && localStorage.getItem(SAVE_KEY);
         if (raw) localT = +JSON.parse(raw).t || 0;
       } catch (e) {}
-      if (+remote.t <= localT) { if (done) done(false); return; }
+      if (+remote.t <= localT) { if (done) done(false, 'stale'); return; }
       applySave(remote);
       save();                                   // 回写本地，下次启动就是同一份
       try { if (UI && UI.afterCloudMerge) UI.afterCloudMerge(); } catch (e) {}
-      if (done) done(true);
-    })['catch'](function () { if (done) done(false); });
+      if (done) done(true, 'merged');
+    })['catch'](function () { if (done) done(false, 'fail'); });
   }
 
   /* 动效三档：full 全开 / lite 轻（只留必要的） / off 关（零可选动效） */
@@ -2557,6 +2561,7 @@
       return Promise.resolve({ ok: false, why: 'unavailable' });
     }
     return Cloud.pull().then(function (remote) {
+      if (remote && remote.__fail) return { ok: false, why: 'error' };
       if (!remote || !isFinite(+remote.t)) return { ok: false, why: 'empty' };
       var localT = 0;
       try {
@@ -2593,9 +2598,13 @@
         } catch (e4) {}
       }
     } catch (e2) {}
-    /* 开屏时如果云端没有更新的档，就把本地这份推上去（一次启动只推一次，仍受 60s 节流）。
+    /* 开屏补推：只在拉取“成功”之后才推（why !== 'fail'）。
+       拉取失败/无网络时绝不推——那可能是重装后的空档，推上去就把云端进度盖掉了。
        覆盖的场景：结算完直接关游戏，pagehide 那次推送被 WebView 挖断 → 下次打开自动补推。 */
-    cloudBoot(function () { try { save(CLOUD); } catch (e) {} });
+    cloudBoot(function (merged, why) {
+      if (why === 'fail') return;
+      try { save(CLOUD); } catch (e) {}
+    });
     bindLifecycle();
     rollDaily();
     World.init(document.getElementById('gl'));

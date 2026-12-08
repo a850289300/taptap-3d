@@ -147,6 +147,7 @@
   }
 
   /** 云端 → 本地文件 → 对象；没有存档返回 null */
+  var FAIL = { __fail: 1 };          // pull 失败哨兵：与“云端没档(null)”区分，避免拿本地空档覆盖云端
   function pull() {
     if (!available()) return Promise.resolve(null);
     return new Promise(function (resolve) {
@@ -155,7 +156,7 @@
           var saves = (res && (res.saves || res.archives || res.list)) || [];
           var hit = null;
           for (var i = 0; i < saves.length; i++) if (saves[i] && saves[i].name === SLOT) { hit = saves[i]; break; }
-          if (!hit) return resolve(null);
+          if (!hit) return resolve(null);                       // 云端确实没档
           _uuid = hit.uuid || _uuid;
           var tmp = dataPath();
           mgr().getArchiveData({
@@ -168,15 +169,15 @@
                 filePath: p,
                 encoding: 'utf8',
                 success: function (fr) {
-                  try { resolve(JSON.parse(fr.data)); } catch (e) { resolve(null); }
+                  try { resolve(JSON.parse(fr.data)); } catch (e) { resolve(FAIL); }
                 },
-                fail: function () { resolve(null); }
+                fail: function () { resolve(FAIL); }
               });
             },
-            fail: function () { resolve(null); }
+            fail: function () { resolve(FAIL); }
           });
         },
-        fail: function () { resolve(null); }
+        fail: function () { resolve(FAIL); }
       });
     });
   }
