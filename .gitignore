@@ -5,3 +5,4 @@ tieguo/_obsolete/
 233/dist/
 .233-agent/
 assets/store/*.psd
+.run/forum/
