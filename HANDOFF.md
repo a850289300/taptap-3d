@@ -15,6 +15,23 @@
 - **竖屏 UI 修复**：点单气泡压 HUD（`top:8px` → 竖屏 `top:246px`）；菜架第一个菜被切屏（居中溢出 x=-71 → 按钮改上下两行、dock 占满屏宽，5 个菜全可见）。
 - **教程气泡避让**：骑手/追逐两步气泡挪到顶部（`place:'top'`），不再挡车头与前路。
 
+## 2026-12-09 · 限定菜（看广告解锁）
+
+设计意图：给广告一个**内容型**回报（不是发钱/加时间那种纯数值），也让每晚有“今天有什么新鲜货”的变化。
+
+| 项 | 实现 |
+|---|---|
+| 菜品 | `game.js` DISHES 尾部 4 道 `limited: 1`：`crab` 香辣蟹 ¥880 / `corn` 炭烤玉米 ¥210 / `oyster` 蒜蓉生蚝 ¥720 / `brain` 麻辣脑花 ¥520。`unlock: 99` 不进天数序列、不常驻菜架 |
+| 轮换 | `limitedToday()` = `(day + streak) % 4`，同一晚重进不变，跨天自动换 |
+| 解锁 | `unlockLimited(byCash)`：记 `S.limOpen` + `S.limDay`（哪一天解锁的），跨天自动失效；顺带写 `S.dex[id]=1` |
+| 广告 | 菜架上那张“上锁但可点”的卡（`.dish.lim-lock`）→ `adUnlockDish()` → `Ads.showRewarded`，只在 `onReward` 发奖 |
+| 降级 | `Ads.ready()` 为假（H5 预览 / 未配广告位）→ 现钱解锁，价格 `base×3`（蟹 2640 / 玉米 630 / 蚝 2160 / 脑花 1560），按钮上直接写价格 |
+| 入池 | `dishPool()` 只在今晚已解锁时 push 限定菜；点单权重 ×2.2（当晚是主打） |
+| 成就不绑广告 | 「百味封神」`skips limited`，仍是 12 道常驻菜全神级 |
+| 首次引导 | `S.seenTip.limIntro` 第一次出现卡片时飘一行「限定菜 · 点这张卡看广告解锁今晚」 |
+
+验证：`.run/probe-lim.mjs`（轮换 / 现钱解锁 / 入池 / 跨天失效 / 存档）、`.run/probe-adpath.mjs`（伪 `Ads.showRewarded` → 钱不变、`calls=1`、解锁成功、卡片消失；图鉴显示「限定 · 看广告解锁」）。`node tools/regress.mjs` 0 错误 144fps。
+
 ## 验证工具
 
 - `.run/sim5.mjs <反应ms> <天数> <步长ms>`：0 存档 → 教程 → 连续 N 天全流程机器人。例：`node .run/sim5.mjs 50 12 34`（完美）、`node .run/sim5.mjs 700 5 50`（人速）。
@@ -22,7 +39,7 @@
 - `.run/verb3.mjs`：flip/fry 回归。
 - `.run/shots.mjs`、`.run/shots-land.mjs`、`.run/shot-portrait-serve.mjs`：截图（竖屏 390×844 / 横屏 844×390）。
 - 最近一次全流程：教程 11 步全走完、`tutDone true`、ERR 0、caught 0；12 天在第 11 天破 100 万。
-- DISHES 索引：0 rice / 1 coldnoodle / 2 noodle / 3 chowmein / **4 stinky(fry)** / 5 bean / 6 hotsour / **7 squid(flip)** / 8 tofu / 9 chicken / 10 scallop / **11 beef(flip)**。
+- DISHES 索引：0 rice / 1 coldnoodle / 2 noodle / 3 chowmein / **4 stinky(fry)** / 5 bean / 6 hotsour / **7 squid(flip)** / 8 tofu / 9 chicken / 10 scallop / **11 beef(flip)** / 12 crab / 13 corn / 14 oyster / 15 brain（后 4 道 `limited`，只在广告解锁后当晚入池）。
   注意菜架只摆「已解锁的菜」+1 个灰色 teaser，**按钮顺序 ≠ DISHES 下标**，脚本里请按 `#shelf button.dish[data-dish="<id>"]` 找。
 
 ## 数值改动（2026-11-30 晚已落地，用户拍板）

@@ -20,7 +20,9 @@
     perfectLo: 80, perfectHi: 94, burnAt: 100, stirNeed: 8,   // 翻炒能推进到绿区顶为止，再往上靠火候
     beatCycle: 1.28,          // 鼓点更慢，手更跟得上
     judgeCenter: 0.72, judgeHalf: 0.15,   // 命中窗口放大：手慢也能中
-    patience: 24,            // 顾客耐心（新手不该被倒计时追着跑）
+    // 顾客耐心：单客模式下**没有倒计时**（2026-12-09 定案，不做排队）。
+    // 摊前这位可以一直等你，压力全部由巡查条承担；原来的 patience/patienceMul、
+    // 催单语音、「看广告再等等」都因为队首不计时而永不触发，已一并删除。
     // 夜市营业时长（秒）：到点收市，强制结算。没有这个上限，一晚能无上限刷单
     // （实测机器人一晚 4.5 分钟出了 41 单、第 1 天进账 6 万，直接搞死成长曲线）
     nightLen: 200, nightWarn: 20,
@@ -31,7 +33,6 @@
     priceCap: 12,
     rushDur: 40,          // 爆单持续 40s
     patrolBase: 0.85,       // 巡查 %/s（旧值 1.6 → 第 1 天 43 秒就吹哨，太赶；0.62 → 老街涨满要 195 秒，而一晚只有 200 秒，等于永远不被赶走。现在 0.85：老街 ≈145s / 主街 ≈100s / 商场 ≈83s）
-    patrolPerWait: 0.30,    // 每多一位排队客人 +30%
     packRate: 0.52,         // 收摊进度/s（× 折叠摊系数）约 1.9s
     alertSecs: 8,
     fineRate: 0.40,         // 被抓没收比例（起步）
@@ -89,19 +90,87 @@
       tip: '不能糊 · 一糊全废', desc: '扇贝一老就柴，火得盯紧。' },
     { id: 'beef', name: '铁板牛柳', emoji: '🥩', base: 800, spec: 8, color: '#8c3d2e', win: 0.72, heat: 0.78, unlock: 8, spicy: 1, pref: 'egg',
       verb: 'flip',
-      tip: '最贵 · 绿区最窄', desc: '牛柳只炒三成熟，多一秒都显老。' }
+      tip: '最贵 · 绿区最窄', desc: '牛柳只炒三成熟，多一秒都显老。' },
+
+    /* ---- 限定菜（limited: 1）
+       不进天数解锁序列，也不常驻菜架：每晚按日子轮换一道，只能**看广告解锁当晚**。
+       设计意图：给广告一个“内容型”奖励（不是发钱/加时间那种纯数值），玩家为了尝新菜愿意看；
+       只解锁一晚 → 不稀释“限量感”，也不会让肝度换一次性永久内容变得不划算。 */
+    { id: 'crab', name: '香辣蟹', emoji: '🦀', base: 880, spec: 8, color: '#c8402a', win: 0.70, heat: 0.82, unlock: 99, spicy: 2, pref: 'chili',
+      limited: 1, limEmoji: '🦀',
+      tip: '限定 · 一单顶五单', desc: '壳要炒红，钳子里的肉不能老。' },
+    { id: 'corn', name: '炭烤玉米', emoji: '🌽', base: 210, spec: 1, color: '#e0b93f', win: 1.18, heat: 1.10, unlock: 99, spicy: 1, pref: 'chili',
+      limited: 1, limEmoji: '🌽',
+      tip: '限定 · 便宜好压', desc: '刷一层酱烤到焦边，回头的学生最爱。' },
+    { id: 'oyster', name: '蒜蓉生蚝', emoji: '🦪', base: 720, spec: 8, color: '#e6ddc8', win: 0.74, heat: 0.80, unlock: 99, spicy: 0, pref: 'scallion',
+      verb: 'fry', limited: 1, limEmoji: '🦪',
+      tip: '限定 · 不能糊', desc: '一只一只撬，一老就柴。' },
+    { id: 'brain', name: '麻辣脑花', emoji: '🧠', base: 520, spec: 8, color: '#d98a8a', win: 0.84, heat: 0.90, unlock: 99, spicy: 2, pref: 'chili',
+      limited: 1, limEmoji: '🧠',
+      tip: '限定 · 老客才敢点', desc: '敢吃的人不多，但吃过的都回头。' }
   ];
 
-  /* 可点菜品：按天数解锁 */
+  /* 可点菜品：按天数解锁；限定菜只在「当晚已解锁」时才入池 */
   function dishPool() {
     var day = S.day || 1;
-    return DISHES.filter(function (d) { return day >= (d.unlock || 0); });
+    var pool = DISHES.filter(function (d) { return !d.limited && day >= (d.unlock || 0); });
+    var lim = limitedToday();
+    if (lim && limitedOpen()) pool.push(lim);
+    return pool;
   }
-  /* 顾客点菜：便宜的常见、贵的稀罕 */
+
+  /* ---------------------------------------------------------------- 限定菜
+     每晚按日子轮换一道（同一晚重进游戏不变），只能看广告解锁**今晚**可卖。
+     看广告的入口在菜架：锁着的那道菜点一下就是广告；广告不可用时降级成现钱解锁
+     （价格 = 单价 ×3），保证 H5 预览/无 SDK 的环境里这条内容也能被测到。 */
+  var LIM_IDS = ['crab', 'corn', 'oyster', 'brain'];
+  function limitedToday() {
+    var day = Math.max(1, S.day || 1);
+    var i = (day + (S.streak || 0)) % LIM_IDS.length;
+    return DISHES.filter(function (d) { return d.id === LIM_IDS[i]; })[0] || null;
+  }
+  /* 今晚有没有解锁：解锁记的是“哪一天解锁的”，跨天自动失效 */
+  function limitedOpen() {
+    var lim = limitedToday();
+    if (!lim) return false;
+    return S.limOpen === lim.id && +S.limDay === (S.day || 1);
+  }
+  function limitedPrice() {
+    var lim = limitedToday();
+    return lim ? Math.round(lim.base * 3 / 10) * 10 : 0;
+  }
+  /* 广告发奖后调这里；花钱解锁也走这里（byCash 只影响提示文案） */
+  function unlockLimited(byCash) {
+    var lim = limitedToday();
+    if (!lim) return { ok: false, why: 'no_dish' };
+    if (limitedOpen()) return { ok: false, why: 'already' };
+    if (byCash) {
+      var price = limitedPrice();
+      if ((S.money || 0) < price) return { ok: false, why: 'poor' };
+      S.money -= price;
+    }
+    S.limOpen = lim.id;
+    S.limDay = S.day || 1;
+    S.dex = S.dex || {};
+    S.dex[lim.id] = 1;                 // 图鉴里记一笔：吃过就算见过这个世面
+    save();
+    if (D) D.limDirty = 1;             // 让 UI 重画菜架
+    try { UI.float(byCash ? ('¥' + limitedPrice() + ' · 今晚卖得了' + lim.name) : ('限定解锁 · ' + lim.name),
+      '#8ce08a', 0.5, 0.42); } catch (e) {}
+    try { SFX.sfx('bell'); } catch (e) {}
+    return { ok: true, dish: lim, price: limitedPrice() };
+  }
+  /* 顾客点菜：便宜的常见、贵的稀罕。主题周可以改权重（素菜周：便宜菜 ×3） */
   function rollDish() {
     var pool = dishPool();
+    var th = themeFor(), bias = (th && th.t.dishBias) || {};
     var tot = 0, ws = [];
-    for (var i = 0; i < pool.length; i++) { var w = 1200 / (pool[i].base + 240); ws.push(w); tot += w; }
+    for (var i = 0; i < pool.length; i++) {
+      var w = 1200 / (pool[i].base + 240);
+      if (bias.cheap && pool[i].base < 350) w *= bias.cheap;
+      if (pool[i].limited) w *= 2.2;          // 限定菜是今晚的主打，点单权重给一点偏
+      ws.push(w); tot += w;
+    }
     var r = Math.random() * tot, acc = 0;
     for (var j = 0; j < pool.length; j++) { acc += ws[j]; if (r <= acc) return pool[j]; }
     return pool[0];
@@ -283,6 +352,7 @@
     ach: {}, dex: {}, dgoalDone: 0, boostNext: 0, regulars: [],
     streak: 0, todayKey: '', adTrafficDay: 0,
     bestNet: 0, playSec: 0, pendingNight: null,
+    limDay: 0, limOpen: '',   // 限定菜：哪一天解锁的 + 解锁了哪道
     bub: 1,       // 画面提示气泡：0 = 干净模式（备菜只剩食材和刀，不显示文字/点/说明）
     seenTip: {}   // 一次性小提示：键=提示 id，值=1。跟存档走，见过就不再弹
   };
@@ -305,14 +375,72 @@
     { id: 'costly', name: '供货涨价', icon: '📈', desc: '单价 +20% · 熟成 −10%', mods: { price: 0.2, cook: 0.9 } },
     { id: 'snitch', name: '有人举报', icon: '📞', desc: '巡查起步 +30% · 被追上不没收', mods: { patrolStart: 0.3, noFine: 1 } }
   ];
-  /* 抽今晚的事件：排除上一次抽到的，避免连着两天同一个 */
+  /* 抽今晚的事件：排除上一次抽到的，避免连着两天同一个。
+     有主题周时段只从「本周事件池」里抽，避免两个强修正叠在一起。 */
   var pendingEvent = null;
   function rollEvent() {
-    var pool = EVENTS.filter(function (e) { return e.id !== S.lastEvent; });
+    var th = themeFor();
+    var ok = function (e) { return e.id !== S.lastEvent && (!th || th.t.events.indexOf(e.id) >= 0); };
+    var pool = EVENTS.filter(ok);
+    if (!pool.length) pool = EVENTS.filter(function (e) { return e.id !== S.lastEvent; });
     if (!pool.length) pool = EVENTS.slice();
     var e = pool[Math.floor(Math.random() * pool.length)];
     S.lastEvent = e.id;
     return e;
+  }
+
+  /* ---------------------------------------------------------------- 主题周
+     每 5 天一块，第 1 天（教程夜）不套主题；6 个主题循环，30 天一轮。
+     只动四个已验证能生效的旋钮：green 绿区宽窄 / price 单价加算 /
+     patrol 巡查倍率 / traffic 客流倍率，外加 dishBias（抽菜权重，只影响概率、
+     不禁菜——禁菜会让顾客点你做不到的菜，这个坑菜架那版已经踩过）。
+     events 是本周的限定事件池。
+     第 2 轮（第 32 天起）每个主题的修正幅度 +10%，给长线一点新鲜感。 */
+  var THEMES = [
+    { id: 'veg', name: '素菜周', icon: '🌿', short: '便宜菜好卖 · 客流 ×1.3',
+      desc: '便宜菜出现率高 · 客流 ×1.3', tip: '单多单价低，靠连续出餐',
+      mods: { traffic: 1.3 }, dishBias: { cheap: 3 },
+      events: ['scallion', 'viral', 'blackout'] },
+    { id: 'wind', name: '大风周', icon: '🌪️', short: '绿区 −20% · 单价 +25%',
+      desc: '绿区收窄 20% · 单价 +25%', tip: '压不准就废，压准了赚更多',
+      mods: { green: 0.8, price: 0.25 },
+      events: ['dayoff', 'scallion', 'costly'] },
+    { id: 'check', name: '联查周', icon: '🚨', short: '巡查 +40% · 没收 −40%',
+      desc: '巡查更凶 · 被抓没收减半', tip: '别贪最后一单，早点收摊',
+      mods: { patrol: 1.4, fine: 0.6 },
+      events: ['snitch', 'viral', 'dayoff'] },
+    { id: 'fair', name: '庙会周', icon: '🎪', short: '客流 ×1.5 · 单价 −10%',
+      desc: '人流翻半 · 单价略低', tip: '取舍：丢单还是糊锅',
+      mods: { traffic: 1.5, price: -0.10 },
+      events: ['viral', 'blackout', 'scallion'] },
+    { id: 'net', name: '网红周', icon: '📸', short: '客流 ×1.8 · 巡查 +40%',
+      desc: '抖音爆火 · 巡检也跟着来', tip: '忙得过来才是钱',
+      mods: { traffic: 1.8, patrol: 1.4 },
+      events: ['costly', 'blackout', 'scallion'] },
+    { id: 'costly', name: '涨价周', icon: '📈', short: '单价 +15% · 熟成 +11%',
+      desc: '供货涨价 · 锅更急', tip: '火候判断要更快',
+      mods: { price: 0.15, cook: 0.9 },
+      events: ['costly', 'blackout', 'snitch'] }
+  ];
+  var THEME_LEN = 5;
+  var THEME_CYCLE = THEME_LEN * THEMES.length;      // 30 天
+  /* 当前是哪个主题：返回 { t, left(本周还剩几晚), round(从 0 起) }；教程夜返回 null */
+  function themeFor(day) {
+    var d = day || (S && S.day) || 1;
+    if (d < 2) return null;
+    var n = d - 2;
+    return { t: THEMES[Math.floor(n / THEME_LEN) % THEMES.length], left: THEME_LEN - (n % THEME_LEN), round: Math.floor(n / THEME_CYCLE) };
+  }
+  /* 把主题修正算成实际数字：第 2 轮起幅度 ×1.1 */
+  function themeMods(t, round) {
+    var k = round ? 1.1 : 1, o = {}, m = t.mods || {};
+    if (m.green) o.green = 1 + (m.green - 1) * k;          // 0.8 → 0.78
+    if (m.traffic) o.traffic = 1 + (m.traffic - 1) * k;    // 1.3 → 1.33
+    if (m.price) o.price = m.price * k;                    // 加算
+    if (m.patrol) o.patrol = 1 + (m.patrol - 1) * k;       // 1.4 → 1.44
+    if (m.cook) o.cook = 1 + (m.cook - 1) * k;             // 0.9 → 0.89
+    if (m.fine) o.fine = 1 + (m.fine - 1) * k;             // 0.6 → 0.56
+    return o;
   }
   /* 选地点页先抽好并展示；startDay 消费它，所以来回进出不会重抽 */
   function previewEvent() {
@@ -370,9 +498,11 @@
     { id: 'rich', name: '小富即安', desc: '家底过 10 万', pay: 0, ok: function () { return S.money >= 100000; } },
     { id: 'shop', name: '有店面了', desc: '盘下一间自己的店', pay: 0, ok: function () { return !!S.shop; } },
     { id: 'squid', name: '鱿鱼杀手', desc: '铁板鱿鱼出餐 100 份', pay: 4000, ok: function () { return (S.dex.squid && S.dex.squid.n) >= 100; } },
-    // 图鉴全神级：12 道菜都做过 100 分 → 一次性大额（也是中长期钱的去处前的“回血”）
+    // 图鉴全神级：12 道常驻菜都做过 100 分 → 一次性大额（也是中长期钱的去处前的“回血”）
+    // 限定菜不参与：它一晚一道、还得看广告解锁，拿它当成就条件等于把成就变成广告任务
     { id: 'dexall', name: '百味封神', desc: '12 道菜全部做到神级', pay: 80000, ok: function () {
       for (var i = 0; i < DISHES.length; i++) {
+        if (DISHES[i].limited) continue;
         var x = S.dex[DISHES[i].id];
         if (!x || x.best < CFG.perfect) return false;
       }
@@ -434,6 +564,8 @@
       S.todayKey = typeof o.todayKey === 'string' ? o.todayKey : '';
       S.tutDone = !!o.tutDone;
       S.seenTip = (o.seenTip && typeof o.seenTip === 'object') ? o.seenTip : {};
+      S.limDay = +o.limDay || 0;
+      S.limOpen = typeof o.limOpen === 'string' ? o.limOpen : '';
       S.firstRun = false;
     } catch (e) { /* 坏档就当新档 */ }
   }
@@ -565,6 +697,7 @@
         regulars: S.regulars || [], lastEvent: S.lastEvent || '',
         streak: S.streak || 0, todayKey: S.todayKey || '',
         seenTip: S.seenTip || {},
+        limDay: S.limDay || 0, limOpen: S.limOpen || '',
         t: Date.now(), playtime: Math.round((S.playSec || 0))
       };
       json = JSON.stringify(obj);
@@ -626,6 +759,7 @@
     S.money = 0; S.day = 1; S.rep = 60; S.bike = 1; S.wok = 1; S.stall = 1; S.deco = 1;
     S.shop = 0; S.best = 0; S.board = []; S.firstRun = true; S.goal = 0; S.won = 0;
     S.ach = {}; S.dex = {}; S.cleanDays = 0; S.dgoalDone = 0; S.boostNext = 0;
+    S.limDay = 0; S.limOpen = '';
     S.regulars = []; S.lastEvent = '';
     S.seenTip = {};
     S.cityBuff = null;
@@ -683,6 +817,15 @@
     if (em.price) mods.priceMul *= (1 + em.price);
     if (em.patrol) mods.patrolMul *= em.patrol;
     if (em.cook) mods.cook = (mods.cook || 1) * em.cook;
+    /* 主题周：叠加在事件之上。事件池已经限定在本周范围内，所以不会出现
+       「联查周 + 网红打卡」这种双雷叠在一起的场面。 */
+    var th = themeFor();
+    var tm = th ? themeMods(th.t, th.round) : {};
+    if (tm.green) mods.green *= tm.green;
+    if (tm.traffic) mods.traffic *= tm.traffic;
+    if (tm.price) mods.priceMul *= (1 + tm.price);
+    if (tm.patrol) mods.patrolMul *= tm.patrol;
+    if (tm.cook) mods.cook = (mods.cook || 1) * tm.cook;
     S.lastEvent = ev.id || S.lastEvent || '';
     // 昨晚进城逛街买的增益，今晚开工生效
     D_CITY_NOTE = null;
@@ -701,6 +844,7 @@
     D = {
       place: place,
       event: ev,
+      theme: th ? th.t : null, themeLeft: th ? th.left : 0,
       wind: wind,
       windText: ev.name + ' · ' + (wind < 0.96 ? '宽松' : wind > 1.1 ? '很凶' : '一般'),
       stamina: mods.stamina, staminaMax: mods.stamina,
@@ -713,7 +857,7 @@
       beat: 0,
       spawnT: 2.2,
       rideDist: 0, speed: 0, lane: 0, steer: 0, holdRide: false,
-      stayT: 0, betStep: 0, fineRate: CFG.fineRate,
+      stayT: 0, betStep: 0, fineRate: CFG.fineRate * (tm.fine || 1),
       road: [], hitT: 0, pads: 0, boosts: 0, dodge: 0,
       dgoal: null, dgoalHit: false, dgoalPay: 0, achGot: [],
       packProg: 0, packHeld: false, alertT: CFG.alertSecs,
@@ -1502,9 +1646,9 @@
      回头客：第 3 天起，付 ×1.3、耐心 ×1.6、不催单
      挑剔客：绿区 ×0.7、付 ×1.6 */
   var KINDS = {
-    normal: { id: 'normal', name: '普通客', payMul: 1, patienceMul: 1, zoneMul: 1 },
-    regular: { id: 'regular', name: '回头客', payMul: 1.3, patienceMul: 1.6, zoneMul: 1 },
-    picky: { id: 'picky', name: '挑剔客', payMul: 1.6, patienceMul: 1, zoneMul: 0.7 }
+    normal: { id: 'normal', name: '普通客', payMul: 1, zoneMul: 1 },
+    regular: { id: 'regular', name: '回头客', payMul: 1.3, zoneMul: 1 },
+    picky: { id: 'picky', name: '挑剔客', payMul: 1.6, zoneMul: 0.7 }
   };
   function rollCustomerKind(place) {
     var day = S.day || 1, rep = S.rep || 60;
@@ -1588,9 +1732,8 @@
     }
     var kind = rollCustomerKind(D.place);
     var look = kind.id === 'regular' ? regularLook() : null;
-    var pat = CFG.patience * kind.patienceMul;
     var reg2 = null;
-    if (__reg >= 0) { kind = { id: 'regular', patienceMul: kind.patienceMul, payMul: kind.payMul, zoneMul: kind.zoneMul }; look = regularLook(); }
+    if (__reg >= 0) { kind = { id: 'regular', payMul: kind.payMul, zoneMul: kind.zoneMul }; look = regularLook(); }
     if (kind.id === 'regular') {
       reg2 = REGULARS[(__reg >= 0 ? __reg : ((D.day || 1) + D.served)) % REGULARS.length];
       var seen = (S.regSeen = S.regSeen || {});
@@ -1599,7 +1742,8 @@
       seen[reg2.id] = nn + 1;
       try { UI.float(reg2.name + '：' + line, '#ffd9a8', 0.5, UI.LANE.event); } catch (e) {}
     }
-    D.queue.push({ dish: dish, want: want, left: pat, max: pat, who: (Math.random() * 3) | 0, kind: kind.id, payMul: kind.payMul, zoneMul: kind.zoneMul, slot: slot, reg: reg2 ? reg2.id : null, regName: reg2 ? reg2.name : null });
+    // left/max 固定 1：头顶那根「等餐条」永远满格，就是「他没在计时」的正确答案
+    D.queue.push({ dish: dish, want: want, left: 1, max: 1, who: (Math.random() * 3) | 0, kind: kind.id, payMul: kind.payMul, zoneMul: kind.zoneMul, slot: slot, reg: reg2 ? reg2.id : null, regName: reg2 ? reg2.name : null });
     World.spawnCustomer(slot, World.ST.queueZ - (qIdx === 0 ? 1.6 : 2.8 + qIdx * 0.4), kind.id, look);
     World.setOrder(slot, dish);            // 头顶气泡：这一位要什么菜
     var q0 = D.queue[D.queue.length - 1];
@@ -1637,37 +1781,13 @@
 
   function customerTick(dt) {
     if (!D.queue.length) return;
+    /* 单客模式：摊前这位**没有倒计时**，菜没做完他不会走。
+       2026-12-09 定案：不做排队。原来这里给 i>0 的客人扣耐心、队首过半喊
+       「快点啊老板」、快走时弹「看广告再等等」——在 qcap=1 下一条都不会触发，
+       全部删掉（UI.adWait 留着，将来真要开排队能直接接回来）。
+       压力由巡查条承担：见 patrolTick 的 rate。 */
     for (var i = 0; i < D.queue.length; i++) {
-      // 队首不倒计时：菜没做完之前他不会走（单客模式下 i 永远是 0，
-      // 这段留着兼容可能出现的第二位；压力改由巡查条承担）
-      if (i > 0) D.queue[i].left -= dt;
-      if (World.orderRatio) World.orderRatio(i, D.queue[i].left / D.queue[i].max);
-      // 耐心过半后催一句（每人只催一次）
-      if (i === 0 && !D.queue[i].urged && D.queue[i].left < D.queue[i].max * 0.45) {
-        D.queue[i].urged = true;
-        try { Voice.use(D.queue[i].fig); Voice.say('hurry'); } catch (e) {}
-        UI.float('“快点啊老板”', '#ffc07a', 0.5, UI.LANE.order);
-      }
-    }
-    // 队首客人快走了：给一个“看广告再等等”的时机（每晚一次）
-    // 单客模式下队首耐心不倒计时，这个入口自然失效（保留以兼容旧存档/多人排队）
-    var q0 = D.queue[0];
-    var need = !!(q0 && !D.adWaitUsed && q0.left > 0 && q0.left < q0.max * 0.22);    if (need !== !!D._adWaitShown) {
-      D._adWaitShown = need ? 1 : 0;
-      try { UI.adWait(need); } catch (e) {}
-    }
-    if (D.queue[0] && D.queue[0].left <= 0) {
-      World.despawnCustomer(leadSlot());
-      World.clearOrder(leadSlot());
-      
-      D.queue.shift();
-      World.moveQueue(D.queue.map(function (q) { return q.slot; }));
-      reorderBubbles();
-      D.lost++;
-      D.combo = 0;
-      try { SFX.sfx('leave'); } catch (e) {}
-      S.rep = Math.max(0, S.rep - 1);
-      UI.float('客人等不及走了', '#ffb0a0', 0.5, UI.LANE.order);
+      if (World.orderRatio) World.orderRatio(i, 1);
     }
   }
 
@@ -2472,10 +2592,11 @@
         D.nightT = (D.nightT || 0) + dt;
         if (!D.blackoutDone && D.nightT >= D.blackoutAt) { D.blackoutDone = true; D.blackoutEnd = D.nightT + 5; }
       }
-      var waiting = Math.max(0, D.queue.length - 1);
       var dayMul = 1 + Math.min(0.9, 0.035 * ((S.day || 1) - 1));   // 缓一点：涨太狠会把天数压短，收入增长反而被吃掉   // 天数越高查得越紧，第 1 天最宽松
-      var rate = CFG.patrolBase * dayMul * mods.place.patrol * (1 + waiting * CFG.patrolPerWait) * mods.patrolMul * (D.wind || 1) * (1 + 0.15 * (S.won || 0));
+      var rate = CFG.patrolBase * dayMul * mods.place.patrol * mods.patrolMul * (D.wind || 1) * (1 + 0.15 * (S.won || 0));
       if (tutSafe()) rate *= 0.55;   // 教程期巡查减半，留出学操作的时间
+      // 兜底：任何叠乘都不能让一晚短于 55 秒（商场 × 大风抖动 × 联查周会到 50 秒以下）
+      rate = Math.min(rate, 100 / 55);
       D.patrol = Math.min(100, D.patrol + rate * dt);
       if (D.patrol >= 100 && S.phase === 'serve') {
         startAlert();
@@ -2703,6 +2824,8 @@
   global.Game = {
     boot: boot, S: S, CFG: CFG, DISHES: DISHES, PLACES: PLACES, UP: UP, STORE: STORE,
     clearLitter: clearLitter, wantText: wantText, dishPool: dishPool, rollWant: rollWant, sayOrder: sayOrder,
+    /* 限定菜：UI 画菜架 / 广告发奖用 */
+    limitedToday: limitedToday, limitedOpen: limitedOpen, limitedPrice: limitedPrice, unlockLimited: unlockLimited,
     SHOP_PRICE: SHOP_PRICE, GOALS: GOALS,
     target: goalTarget, goalInfo: goalInfo,
     goPick: goPick, depart: depart, backHome: backHome,
@@ -2769,6 +2892,9 @@
     phase: function () { return S.phase; },
     daily: function () { return daily; },
     previewEvent: previewEvent,
+    /* 主题周：UI 要用「现在是哪个主题 / 还剩几晚 / 本轮第几轮」 */
+    themeNow: function () { return themeFor(); },
+    THEMES: THEMES,
     __spawn: function (place) { var _p = D ? D.place : null; if (D) D.place = place || _p; try { spawnCustomer(); } finally { if (D) D.place = _p; } },
     __regLook: regularLook,
     pendingEvent: function () { return pendingEvent; }

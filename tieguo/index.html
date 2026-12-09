@@ -395,6 +395,10 @@ body.modal #hud{opacity:0;pointer-events:none}
 .pick-ev .pe-ic{flex:0 0 auto;font-size:13px;line-height:1.2}
 .pick-ev b{color:var(--c-red)}
 .pick-ev span{opacity:.82}
+/* 本周主题：跟事件区分开，用墨绿，避免两个红框并列像双重惩罚 */
+.pick-ev.theme{background:rgba(30,122,76,.08);border-color:rgba(30,122,76,.26)}
+.pick-ev.theme b{color:var(--c-green)}
+.pick-ev .th-left{display:block;margin-top:2px;font-style:normal;font-size:10px;opacity:.6}
 #pickCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 #scPick .card{
   display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:left;
@@ -1389,6 +1393,19 @@ body.fx-off .tut-hl::after{animation:none!important}
   .serve-dock #shelf .dish .d-tip{display:none}
 }
   .serve-dock #shelf .dish.locked{opacity:.45;filter:grayscale(.7);cursor:not-allowed}
+  /* 限定菜：上锁但**可点**——它就是广告入口，不能灰成装饰 */
+  .serve-dock #shelf .dish.lim-lock{
+    opacity:1;filter:none;cursor:pointer;
+    border-color:rgba(214,140,46,.72);
+    background:linear-gradient(180deg,rgba(255,196,92,.16),rgba(196,72,40,.10));
+  }
+  .serve-dock #shelf .dish.lim-lock .d-price{color:#ffb648}
+  /* 今晚已解锁的限定菜：和常驻菜区分开，否则玩家不知道它在卖“限时” */
+  .serve-dock #shelf .dish.lim{
+    border-color:rgba(214,140,46,.55);
+    box-shadow:inset 0 0 0 1px rgba(255,196,92,.22);
+  }
+  .serve-dock #shelf .dish.lim .d-price{color:#ffc46b}
 }
 /* 顾客口味要求：单独一行，对上了绿、还差着红 */
 .ob-want{display:block;margin-top:3px;padding:1px 6px;border-radius:6px;font-size:11px;font-weight:800;
@@ -1562,6 +1579,7 @@ body.fx-off .tut-hl::after{animation:none!important}
     <h2>今晚去哪摆？</h2>
     <div class="cap">体力 <b id="pickStam">100</b> · 手上 ¥<b id="pickMoney">0</b> · 巡查风声 <b id="pickWind">一般</b></div>
     <div class="pick-ev" id="pickEvent"></div>
+    <div class="pick-ev theme" id="pickTheme"></div>
     <div class="pick-goal" id="pickGoal"></div>
     <div id="pickCards" class="cards"></div>
     <div style="display:flex;gap:8px;margin-top:10px">
