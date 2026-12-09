@@ -2999,6 +2999,321 @@
     prepGroup.add(prepScallop);
     prepScallop.userData.baseY = prepScallop.position.y;
 
+    /* ============ 限定菜专属道具（拆蟹 / 爆玉米 / 撬生蚝 / 撒脑花） ============
+       四道限定菜在砧板上是四件真东西：蟹有钳子、背壳、蟹黄；玉米有棒子和米粒；
+       生蚝有壳有肉；脑花外面包着一层膜。进度 = 把东西一块块拆掉/爆开/撬开/撕掉。 */
+    function crabShellTex() {
+      var o = cv(128, 128), x = o.x, i;
+      x.fillStyle = '#9c2a19'; x.fillRect(0, 0, 128, 128);
+      for (i = 0; i < 90; i++) {              // 壳面小凹坑 + 蒸红的深浅
+        x.globalAlpha = 0.10 + Math.random() * 0.22;
+        x.fillStyle = Math.random() > 0.5 ? '#6f1c10' : '#bf5636';
+        x.beginPath();
+        x.ellipse(Math.random() * 128, Math.random() * 128, 1.6 + Math.random() * 5, 1.2 + Math.random() * 4, Math.random() * 3, 0, 6.283);
+        x.fill();
+      }
+      for (i = 0; i < 6; i++) {               // 背甲上的沟
+        x.globalAlpha = 0.16; x.strokeStyle = '#7a2114';
+        x.lineWidth = 1.4 + Math.random() * 2;
+        x.beginPath(); x.moveTo(0, 20 + i * 18); x.lineTo(128, 26 + i * 18); x.stroke();
+      }
+      x.globalAlpha = 1;
+      return tex(o.c, 1, 1);
+    }
+    function cornKernelTex() {
+      var o = cv(128, 128), x = o.x;
+      x.fillStyle = '#d9a92f'; x.fillRect(0, 0, 128, 128);
+      for (var ry = 0; ry < 8; ry++) {
+        for (var rx = 0; rx < 8; rx++) {      // 一排排玉米粒
+          var cx = rx * 16 + (ry % 2 ? 8 : 0), cy = ry * 16 + 8;
+          var g2 = x.createRadialGradient(cx - 3, cy - 4, 1, cx, cy, 9);
+          g2.addColorStop(0, '#ffe89a'); g2.addColorStop(0.7, '#f2c13c'); g2.addColorStop(1, '#b98a22');
+          x.fillStyle = g2;
+          x.beginPath(); x.ellipse(cx, cy, 7.2, 6.4, 0, 0, 6.283); x.fill();
+        }
+      }
+      return tex(o.c, 1, 1);
+    }
+    function oysterShellTex() {
+      var o = cv(128, 128), x = o.x, i, a;
+      x.fillStyle = '#8f8272'; x.fillRect(0, 0, 128, 128);
+      for (i = 0; i < 16; i++) {              // 层层叠叠的壳褶
+        a = -1.3 + i * 0.17;
+        x.strokeStyle = i % 2 ? 'rgba(60,52,42,0.42)' : 'rgba(214,200,180,0.40)';
+        x.lineWidth = 2 + Math.random() * 4;
+        x.beginPath(); x.moveTo(64, 122); x.lineTo(64 + Math.sin(a) * 76, 122 - Math.cos(a) * 76); x.stroke();
+      }
+      for (i = 0; i < 50; i++) {
+        x.fillStyle = 'rgba(40,34,28,0.26)';
+        x.beginPath(); x.arc(Math.random() * 128, Math.random() * 128, 0.8 + Math.random() * 2.4, 0, 6.283); x.fill();
+      }
+      return tex(o.c, 1, 1);
+    }
+    function brainTex() {
+      var o = cv(128, 128), x = o.x, i;
+      x.fillStyle = '#edc3b8'; x.fillRect(0, 0, 128, 128);
+      for (i = 0; i < 60; i++) {              // 脑回的沟
+        x.strokeStyle = Math.random() > 0.5 ? 'rgba(196,138,130,0.75)' : 'rgba(255,232,226,0.55)';
+        x.lineWidth = 1 + Math.random() * 3;
+        var sx = Math.random() * 128, sy = Math.random() * 128;
+        x.beginPath(); x.moveTo(sx, sy);
+        x.bezierCurveTo(sx + 18, sy + 8, sx + 26, sy - 10, sx + 44, sy + 4);
+        x.stroke();
+      }
+      for (i = 0; i < 10; i++) {              // 血丝
+        x.strokeStyle = 'rgba(176,96,92,0.5)'; x.lineWidth = 0.9 + Math.random();
+        x.beginPath(); x.moveTo(Math.random() * 128, Math.random() * 128);
+        x.lineTo(Math.random() * 128, Math.random() * 128); x.stroke();
+      }
+      return tex(o.c, 1, 1);
+    }
+
+    /* —— 大闸蟹：整只 → 卸左钳 → 卸右钳 → 掀背壳（见蟹黄）→ 拆成两半 + 蟹肉 —— */
+    var prepCrab = new T.Group();
+    /* 限定菜比普通食材大一圈：砧板特写机位下 0.1m 的蟹没有细节，
+       玩家分不清“钳”“壳”“蟹黄”，拆蟹就不成立。1.2 倍 + 扁壳带锯齿，
+       既看得清又不至于超出板面（板 0.38×0.54）。 */
+    prepCrab.position.set(0, prepBT / 2, -0.040);
+    prepCrab.scale.setScalar(1.55);
+    /* 壳色压深：贴图本身偏浅，乘一层深红才像煮熟的大闸蟹 */
+    var crabShellM = mat({ map: crabShellTex(), color: 0xa8381f, roughness: 0.44, metalness: 0.04 });
+    var crabDarkM = mat({ color: 0x8f2a18, roughness: 0.50 });
+    var crabBellyM = mat({ color: 0xefd9bf, roughness: 0.52 });
+    var crabRoeM = mat({ color: 0xf6a12c, roughness: 0.34, metalness: 0.05, emissive: 0x3a1d00, emissiveIntensity: 0.6 });
+    var crabMeatM = mat({ color: 0xfbf3e4, roughness: 0.42 });
+    var crabWhole = new T.Group();
+    /* 两点之间架一根（T.Cylinder 本地轴是 Y）：腿和钳臂都用它，
+       不用手算三个旋转角，也能保证腿尖真的落到砧板面上。 */
+    var _cbA = new T.Vector3(), _cbB = new T.Vector3(), _cbD = new T.Vector3(), _cbUp = new T.Vector3(0, 1, 0);
+    function crabBone(parent, ax, ay, az, bx, by, bz, rA, rB, m, seg) {
+      _cbA.set(ax, ay, az); _cbB.set(bx, by, bz); _cbD.subVectors(_cbB, _cbA);
+      var len = _cbD.length();
+      var gb = new T.Mesh(new T.CylinderGeometry(rA, rB, len, seg || 6), m);
+      gb.position.copy(_cbA).lerp(_cbB, 0.5);
+      gb.quaternion.setFromUnitVectors(_cbUp, _cbD.normalize());
+      gb.castShadow = true;
+      parent.add(gb);
+      return gb;
+    }
+    /* 背壳：宽、扁、前缘带锯齿 —— 斜上方看是一个横椭圆，不是球 */
+    var crabCap = new T.Mesh(new T.SphereGeometry(0.055, 20, 12, 0, 6.283, 0, Math.PI * 0.50), crabShellM);
+    crabCap.scale.set(1.22, 0.36, 0.96); crabCap.position.y = 0.017; crabCap.castShadow = true;
+    crabWhole.add(crabCap);
+    /* 壳沿：一圈深色包边，看出壳厚 */
+    var crabRim = new T.Mesh(new T.CylinderGeometry(0.056, 0.050, 0.010, 20), crabDarkM);
+    crabRim.scale.z = 0.94; crabRim.position.y = 0.014;
+    crabWhole.add(crabRim);
+    /* 前缘五枚壳齿 */
+    for (var cz = -2; cz <= 2; cz++) {
+      crabBone(crabWhole, cz * 0.016, 0.014, 0.046, cz * 0.020, 0.016, 0.057, 0.0046, 0.0008, crabDarkM, 4);
+    }
+    /* 白肚：只从底下露一线 */
+    var crabBelly = new T.Mesh(new T.CylinderGeometry(0.036, 0.032, 0.006, 18), crabBellyM);
+    crabBelly.scale.z = 0.94; crabBelly.position.y = 0.004;
+    crabWhole.add(crabBelly);
+    /* 眼睛：短柄 + 小球 */
+    for (var ce = 0; ce < 2; ce++) {
+      var ex = ce ? 0.014 : -0.014;
+      crabBone(crabWhole, ex, 0.026, 0.040, ex, 0.036, 0.050, 0.0034, 0.0028, crabShellM, 5);
+      var eb = new T.Mesh(new T.SphereGeometry(0.0060, 8, 6), crabDarkM);
+      eb.position.set(ex, 0.038, 0.052);
+      crabWhole.add(eb);
+    }
+    /* 八条腿：从壳沿往外上方起拱，再折下落到板面（腿尖 y≈0） */
+    for (var lg = 0; lg < 8; lg++) {
+      var sd = lg < 4 ? -1 : 1, kk = lg % 4;
+      var hx = sd * 0.040, hy = 0.014, hz = 0.028 - kk * 0.021;
+      var kx = sd * 0.072, ky = 0.026, kz = 0.036 - kk * 0.027;
+      var fx = sd * 0.094, fy = 0.0035, fz = 0.042 - kk * 0.033;
+      crabBone(crabWhole, hx, hy, hz, kx, ky, kz, 0.0044, 0.0034, crabShellM, 5);
+      crabBone(crabWhole, kx, ky, kz, fx, fy, fz, 0.0034, 0.0016, crabDarkM, 5);
+      var kj = new T.Mesh(new T.SphereGeometry(0.0036, 6, 5), crabDarkM);
+      kj.position.set(kx, ky, kz);
+      crabWhole.add(kj);
+    }
+    /* 一对大钳：臂从壳侧伸到前方，掌节贴板，两指向前张开 */
+    function crabClaw(sx) {
+      var gcl = new T.Group();
+      crabBone(gcl, sx * 0.030, 0.016, 0.016, sx * 0.058, 0.016, 0.050, 0.0125, 0.0095, crabShellM, 7);
+      var palm = new T.Mesh(new T.SphereGeometry(0.0175, 12, 9), crabShellM);
+      palm.scale.set(1.30, 0.62, 1.05);
+      palm.position.set(sx * 0.066, 0.014, 0.064);
+      palm.rotation.y = -sx * 0.42;
+      palm.castShadow = true;
+      gcl.add(palm);
+      /* 固定指（上）与可动指（下）：向前张开成 V 形，中间留 1cm 夹口 */
+      crabBone(gcl, sx * 0.062, 0.020, 0.074, sx * 0.040, 0.030, 0.112, 0.0070, 0.0014, crabDarkM, 5);
+      crabBone(gcl, sx * 0.060, 0.010, 0.074, sx * 0.042, 0.004, 0.110, 0.0062, 0.0012, crabDarkM, 5);
+      return gcl;
+    }
+    var crabClawL = crabClaw(-1), crabClawR = crabClaw(1);
+    crabWhole.add(crabClawL); crabWhole.add(crabClawR);
+    prepCrab.add(crabWhole);
+    var crabRoe = new T.Group(); crabRoe.visible = false;
+    for (var ri = 0; ri < 7; ri++) {
+      var rbx = new T.Mesh(new T.SphereGeometry(0.011 + Math.random() * 0.005, 8, 6), crabRoeM);
+      rbx.position.set((Math.random() - 0.5) * 0.042, 0.026 + Math.random() * 0.008, (Math.random() - 0.5) * 0.034);
+      rbx.scale.y = 0.7;
+      crabRoe.add(rbx);
+    }
+    prepCrab.add(crabRoe);
+    var crabMeat = new T.Group(); crabMeat.visible = false;
+    for (var mi2 = 0; mi2 < 4; mi2++) {
+      var cmm = new T.Mesh(new T.SphereGeometry(0.012, 8, 6), crabMeatM);
+      cmm.scale.set(1.2, 0.8, 1);
+      cmm.position.set(mi2 < 2 ? -0.022 : 0.022, 0.020, mi2 % 2 ? 0.018 : -0.016);
+      crabMeat.add(cmm);
+    }
+    var crabHalfL = new T.Mesh(new T.SphereGeometry(0.036, 12, 8, Math.PI * 0.5, Math.PI, 0, Math.PI * 0.5), crabShellM);
+    crabHalfL.position.set(-0.052, 0.008, -0.050); crabHalfL.rotation.set(0, 0.5, 0.25);
+    var crabHalfR = new T.Mesh(new T.SphereGeometry(0.036, 12, 8, -Math.PI * 0.5, Math.PI, 0, Math.PI * 0.5), crabShellM);
+    crabHalfR.position.set(0.052, 0.008, -0.050); crabHalfR.rotation.set(0, -0.5, -0.25);
+    crabMeat.add(crabHalfL); crabMeat.add(crabHalfR);
+    prepCrab.add(crabMeat);
+    /* 卸下来的钳子：单独一组平放着，位置和角度完全可控——
+       直接拿“挂在壳上的钳子 group”去位移，一旋转就会有一部分钻进板面里。 */
+    /* 卸下的钳：平躺在板上，钳口朝玩家（+z），关节朝壳心。
+       手指要分开留缝，不然俯视会糊成一块。 */
+    function crabClawOff(sx) {
+      var g = new T.Group();
+      g.position.set(sx * 0.104, 0.004, 0.060);
+      g.rotation.set(0, -sx * 0.30, 0);
+      var arm = cyl(0.010, 0.009, 0.044, 8, crabShellM, -sx * 0.028, 0.010, -0.006);
+      arm.rotation.z = Math.PI / 2 * sx; arm.rotation.x = 0.10;
+      g.add(arm);
+      var palm = box(0.042, 0.014, 0.026, crabShellM, 0, 0.009, 0.006);
+      palm.rotation.y = sx * 0.10;
+      g.add(palm);
+      var f1 = box(0.032, 0.007, 0.012, crabDarkM, sx * 0.006, 0.013, 0.026);
+      f1.rotation.y = -sx * 0.16;
+      var f2 = box(0.030, 0.006, 0.011, crabDarkM, -sx * 0.006, 0.004, 0.027);
+      f2.rotation.y = -sx * 0.06;
+      var ft = new T.Mesh(new T.ConeGeometry(0.0050, 0.011, 4), crabDarkM);
+      ft.position.set(sx * 0.010, 0.012, 0.038); ft.rotation.x = 1.45;
+      g.add(f1); g.add(f2); g.add(ft);
+      g.visible = false;
+      return g;
+    }
+    var crabOffL = crabClawOff(-1), crabOffR = crabClawOff(1);
+    prepCrab.add(crabOffL); prepCrab.add(crabOffR);
+    prepCrab.userData = { whole: crabWhole, cap: crabCap, clawL: crabClawL, clawR: crabClawR, offL: crabOffL, offR: crabOffR, roe: crabRoe, meat: crabMeat };
+    prepCrab.visible = false;
+    prepGroup.add(prepCrab);
+
+    /* —— 炭烤玉米：整根带包叶 → 连点，米粒一颗颗爆成米花 —— */
+    var prepCorn = new T.Group();
+    prepCorn.position.set(0, prepBT / 2, 0.004);
+    prepCorn.scale.setScalar(1.62);
+    var cornBody = new T.Group();
+    cornBody.rotation.y = 0.16;
+    var cornCob = cyl(0.026, 0.024, 0.104, 16, mat({ map: cornKernelTex(), roughness: 0.55 }), 0, 0.026, 0);
+    cornCob.rotation.z = Math.PI / 2;
+    cornBody.add(cornCob);
+    var cornHuskM = mat({ color: 0x93b06a, roughness: 0.66 });
+    var cornH1 = box(0.100, 0.004, 0.030, cornHuskM, 0, 0.016, 0.030); cornH1.rotation.x = 0.22;
+    var cornH2 = box(0.100, 0.004, 0.030, cornHuskM, 0, 0.016, -0.030); cornH2.rotation.x = -0.22;
+    cornBody.add(cornH1); cornBody.add(cornH2);
+    prepCorn.add(cornBody);
+    var cornKernelM = mat({ color: 0xf3cd4c, roughness: 0.38 });
+    var cornPopM = mat({ color: 0xfcf7e8, roughness: 0.78 });
+    var cornKernels = [], cornPops = [];
+    for (var ki2 = 0; ki2 < 8; ki2++) {
+      var ckx = -0.042 + (ki2 % 4) * 0.028, ckz = ki2 < 4 ? -0.010 : 0.014;
+      var ckn = new T.Mesh(new T.SphereGeometry(0.010, 7, 6), cornKernelM);
+      ckn.scale.set(1, 0.7, 1); ckn.position.set(ckx, 0.046, ckz);
+      cornBody.add(ckn); cornKernels.push(ckn);
+      /* 米花：几瓣白胀的小球攒一朵，才像爆开的米粒，不是白球 */
+      var cpp = new T.Group();
+      var lobe = [[0, 0.001, 0, 0.0118], [0.0080, 0.0040, 0.0028, 0.0086], [-0.0076, 0.0030, -0.0034, 0.0082], [0.0006, 0.0082, -0.0018, 0.0074], [-0.0016, -0.0022, 0.0066, 0.0072]];
+      for (var lpi = 0; lpi < lobe.length; lpi++) {
+        var lpm = new T.Mesh(new T.SphereGeometry(lobe[lpi][3], 7, 6), cornPopM);
+        lpm.position.set(lobe[lpi][0], lobe[lpi][1], lobe[lpi][2]);
+        lpm.scale.set(1, 0.88, 1);
+        lpm.castShadow = true;
+        cpp.add(lpm);
+      }
+      cpp.scale.setScalar(0.001); cpp.visible = false;
+      cornBody.add(cpp); cornPops.push(cpp);
+    }
+    prepCorn.userData = { body: cornBody, husk: [cornH1, cornH2], kernels: cornKernels, pops: cornPops };
+    prepCorn.visible = false;
+    prepGroup.add(prepCorn);
+
+    /* —— 蒜蓉生蚝：三只并排，按住撬开时上盖慢慢掀起来 —— */
+    var prepOys = new T.Group();
+    prepOys.position.set(0, prepBT / 2, 0.016);
+    prepOys.scale.setScalar(1.62);
+    var oyShellM = mat({ map: oysterShellTex(), roughness: 0.50 });
+    var oyInnerM = mat({ color: 0xf6eee0, roughness: 0.44 });
+    var oyFleshM = mat({ color: 0xe9d4b6, roughness: 0.55 });
+    var oyGarlicM = mat({ color: 0xf7f2e0, roughness: 0.82 });
+    var oyScallM = mat({ color: 0x6fa24a, roughness: 0.68 });
+    var oyList = [];
+    for (var oi = 0; oi < 3; oi++) {
+      var og = new T.Group();
+      og.position.set((oi - 1) * 0.062, 0, oi === 1 ? -0.016 : 0.008);
+      og.rotation.y = (oi - 1) * 0.30;
+      og.add(cyl(0.030, 0.025, 0.012, 16, oyShellM, 0, 0.006, 0));
+      og.add(cyl(0.026, 0.022, 0.003, 16, oyInnerM, 0, 0.013, 0));
+      var oyFlesh = new T.Mesh(new T.SphereGeometry(0.017, 12, 8), oyFleshM);
+      oyFlesh.scale.set(1.05, 0.55, 1); oyFlesh.position.set(0, 0.015, 0.004); oyFlesh.visible = false;
+      og.add(oyFlesh);
+      /* 蒜蓉 + 葱花：不给这两样，掲开的壳里就只是一颗肉球，看着不像“蒜蓉生蚝” */
+      for (var gi = 0; gi < 7; gi++) {
+        var gx = (gi % 3 - 1) * 0.0085 + (gi % 2 ? 0.002 : -0.002);
+        var gz = (((gi / 3) | 0) - 0.6) * 0.0105;
+        var gg = box(0.0022, 0.0022, 0.0022, oyGarlicM, gx, 0.0092, gz);
+        gg.rotation.y = gi * 0.7;
+        oyFlesh.add(gg);
+      }
+      for (var scI = 0; scI < 4; scI++) {
+        var scc = box(0.0045, 0.0012, 0.0030, oyScallM, (scI - 1.5) * 0.0075, 0.0104, (scI % 2 ? 0.004 : -0.004));
+        scc.rotation.y = scI * 1.1;
+        oyFlesh.add(scc);
+      }
+      var oyTop = new T.Group();
+      oyTop.add(cyl(0.030, 0.027, 0.008, 16, oyShellM, 0, 0.004, 0));
+      oyTop.position.set(0, 0.016, -0.006);
+      og.add(oyTop);
+      prepOys.add(og);
+      oyList.push({ g: og, top: oyTop, flesh: oyFlesh });
+    }
+    prepOys.userData = { list: oyList };
+    prepOys.visible = false;
+    prepGroup.add(prepOys);
+
+    /* —— 麻辣脑花：一盘脑花包着一层膜，刷开一道就揭下一片 —— */
+    var prepBrain = new T.Group();
+    prepBrain.position.set(0, prepBT / 2, -0.02);
+    prepBrain.scale.setScalar(1.55);
+    var brainCore = new T.Mesh(new T.SphereGeometry(0.046, 16, 12), mat({ map: brainTex(), color: 0xd8a194, roughness: 0.58, metalness: 0.02 }));
+    brainCore.scale.set(1.06, 0.62, 0.86); brainCore.position.y = 0.030; brainCore.castShadow = true;
+    prepBrain.add(brainCore);
+    var brainVeinM = mat({ color: 0xc98b84, roughness: 0.62 });
+    for (var vi2 = 0; vi2 < 3; vi2++) {
+      var bvt = new T.Mesh(new T.TorusGeometry(0.026 - vi2 * 0.006, 0.0022, 5, 18, Math.PI * 1.2), brainVeinM);
+      bvt.rotation.set(Math.PI / 2, 0, 0.4 + vi2 * 0.8);
+      bvt.position.set((vi2 - 1) * 0.008, 0.050, (vi2 - 1) * 0.006);
+      bvt.scale.set(1, 1, 0.6);
+      prepBrain.add(bvt);
+    }
+    var memM = mat({ color: 0xdcc9c4, roughness: 0.62, transparent: true, opacity: 0.46, depthWrite: false, side: T.DoubleSide });
+    var memSkin = new T.Mesh(new T.SphereGeometry(0.049, 14, 10), memM);
+    memSkin.scale.set(1.06, 0.64, 0.88); memSkin.position.y = 0.030;
+    prepBrain.add(memSkin);
+    var brainStrips = [];
+    for (var si2 = 0; si2 < 3; si2++) {
+      /* 膜片摆在板子靠锅那一侧（屏幕上方）：屏幕下方被备菜面板遮着，
+         撕下来的膜露不出来就等于没做。 */
+      var bsp = box(0.070, 0.0016, 0.026, memM, 0, 0.056 + si2 * 0.001, -0.020 + si2 * 0.020);
+      bsp.rotation.y = si2 * 0.22;
+      bsp.userData.home = bsp.position.clone();
+      prepBrain.add(bsp); brainStrips.push(bsp);
+    }
+    prepBrain.userData = { core: brainCore, skin: memSkin, strips: brainStrips };
+    prepBrain.visible = false;
+    prepGroup.add(prepBrain);
+
     prepGroup.visible = false;
     g.add(prepGroup);
 
@@ -3017,6 +3332,7 @@
       prepCuts: { noodle: cutNoodle, stinky: cutStinky, tofu: cutTofu, chicken: cutChicken, beef: cutBeef },
       prepRinses: { chowmein: rinseDough, hotsour: rinseGlass },
       prepScallop: prepScallop, prepScallopTop: scTop, prepScallopMeat: scMeat,
+      prepLim: { crab: prepCrab, corn: prepCorn, oyster: prepOys, brain: prepBrain },
       prepStartPos: prepGroup.position.clone()
     };
     return g;

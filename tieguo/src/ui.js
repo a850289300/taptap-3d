@@ -37,7 +37,7 @@
      判定真伪、奖励大小都在 game，UI 不作主。
      主料小图用内联 SVG 平涂（不用 emoji）：画风 A 是色块 + 哑光，
      彩色 emoji 贴上去会像贴了一个平台图标。 */
-  var prepKey = '', prepBusy = 0;
+  var prepKey = '', prepBusy = 0, prepErr = '';
 
   /* 限定菜备菜：四种手势各自的手感。
      面板就在砧板旁边，所以“在桘板上拆蟹 / 撬壳 / 撕膜”可以真的做成看得见的动作，
@@ -114,6 +114,8 @@
         e.preventDefault();
         limTouch.t0 = Date.now(); limTouch.down = 1;
         pad.classList.add('on');
+        /* 3D：上盖开始跟着按住时长掀起来（G / World 都可能不在，包一下） */
+        try { if (global.World && World.prepHold) World.prepHold(true); } catch (e2) {}
       } else if (g === 'swipe') {
         limTouch.x0 = e.clientX; limTouch.moved = 0; limTouch.down = 1;
       }
@@ -131,7 +133,9 @@
       var st = G.prepState && G.prepState();
       var pad = $('pbPad');
       if (pad) pad.classList.remove('on');
+      var wasDown = limTouch.down;
       limTouch.down = 0;
+      try { if (wasDown && global.World && World.prepHold) World.prepHold(false); } catch (e2) {}
       if (!st || st.act !== 'lim' || st.limG !== 'hold') return;
       var need = (st.limCfg && st.limCfg.ms) || 700;
       var held = Date.now() - limTouch.t0;
@@ -203,9 +207,13 @@
 
   /* 备菜气泡：贴在砧板下方（不压食材），尾巴尖朝上指着板子 */
   function prepAnchor() {
-    var p = (global.World && World.prepScreen) ? World.prepScreen() : null;
     var el = $('prepBub');
     if (!el) return;
+    /* 限定菜是“砧板特写”机位：板占画面中上部，面板固定在下方，按住/划动都够得着，
+       也不会把正在拆的蟹盖住。 */
+    var st0 = (G.prepState && G.prepState()) || null;
+    if (st0 && st0.act === 'lim') { el.style.left = '50%'; el.style.top = '74%'; return; }
+    var p = (global.World && World.prepScreen) ? World.prepScreen() : null;
     if (!p) { el.style.left = '50%'; el.style.top = '62%'; return; }
     el.style.left = Math.max(20, Math.min(80, p.x * 100)) + '%';
     el.style.top = Math.max(30, Math.min(88, p.y * 100)) + '%';
@@ -284,18 +292,25 @@
     }
   }
 
+  var _pwTick = 0;
   function prepWatch() {
-    var st = (G.prepState && G.prepState()) || null;
-    var el = $('prepBub');
-    if (!el) return;
-    if (!st) {
-      if (prepKey) { el.classList.add('hide'); prepKey = ''; }
-    } else {
-      el.classList.remove('hide');
-      prepAnchor();
-      var k = st.dish.id + '|' + st.step + '|' + st.act + '|' + st.prog + '|' + st.miss;
-      if (k !== prepKey) { prepKey = k; paintPrep(st); }
-    }
+    _pwTick++;
+    /* 每一帧都要能活下来：之前 rAF 是在末尾重新注册的，paintPrep 里任何一步报错
+       都会把这整条监听永久弄死（症状：拆了蟹但气泡一直停在 0/4）。 */
+    try {
+      var st = (G.prepState && G.prepState()) || null;
+      var el = $('prepBub');
+      if (el) {
+        if (!st) {
+          if (prepKey) { el.classList.add('hide'); prepKey = ''; }
+        } else {
+          el.classList.remove('hide');
+          prepAnchor();
+          var k = st.dish.id + '|' + st.step + '|' + st.act + '|' + st.prog + '|' + st.miss + '|' + (st.faults || 0);
+          if (k !== prepKey) { paintPrep(st); prepKey = k; }
+        }
+      }
+    } catch (e) { prepErr = e && e.message || String(e); }
     requestAnimationFrame(prepWatch);
   }
 
@@ -3551,6 +3566,16 @@
     rideTick: rideTick, chaseTick: chaseTick, alertTick: alertTick,
     // 调试用：直接跳到教程第 n 步（headless 验证某一步的交互是否被锁住）
     __tutGo: function (n) { tutI = n | 0; tutActive = true; tutRender(null); },
+    /* 调试用：强制重画备菜气泡（rAF 监听万一被卡住时也能对上） */
+    __pwTick: function () { return _pwTick; },
+    __prepRepaint: function () {
+      prepKey = '';
+      var bd = $('pbLimBody'); if (bd) bd.setAttribute('data-sig', '');
+      var pb = $('pbPad'); if (pb) pb.removeAttribute('data-sig');
+      var s2 = G.prepState && G.prepState();
+      if (s2) paintPrep(s2);
+      return { key: prepKey, err: prepErr };
+    },
     __tut: function () {
       var st = TUT[tutI] || null;
       return { i: tutI, n: TUT.length, active: tutActive, scr: tutScreen(), phase: lastPhase,
@@ -3565,7 +3590,7 @@
     /* 桌上还没收的零钱：教程“点右下👉收钱”那一步靠它判定真收进去了（不收就白干） */
     cashNow: function () { return cashSum; },
     comboBoom: comboBoom, seize: seize, LANE: LANE, upFx: upFx,
-    tutStart: tutStart, tutTick: tutTick, tutIsOn: tutIsOn,
+    tutStart: tutStart, tutEnd: tutEnd, tutTick: tutTick, tutIsOn: tutIsOn,
     /* 一次性提示：QA 可直接调（tipOnce 自带去重，看过就不再弹） */
     tipOnce: tipOnce, tipShow: tipShow,
     // 云存档合并完成后由 game.js 调用：本地档已经换了，界面要跟着重画

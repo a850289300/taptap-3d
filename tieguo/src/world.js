@@ -88,6 +88,10 @@ var mirrorTick = 0;
     var sp = stallParts;
     if (prepState.act === 'cut') return sp.prepPieces;
     if (prepState.act === 'egg') return sp.prepEgg;
+    if (prepState.act === 'lim') {
+      var lp = sp.prepLim && sp.prepLim[prepState.mat];
+      return lp || sp.prepPieces;
+    }
     if (prepState.act === 'rinse') {
       var r = sp.prepRinses && sp.prepRinses[prepState.mat];
       return r ? r.root : sp.prepSquid;
@@ -104,6 +108,70 @@ var mirrorTick = 0;
     fn(sp.prepPieces); fn(sp.prepEgg); fn(sp.prepSquid); fn(sp.prepScallop);
     if (sp.prepCuts) for (k in sp.prepCuts) fn(sp.prepCuts[k]);
     if (sp.prepRinses) for (k in sp.prepRinses) fn(sp.prepRinses[k].root);
+    if (sp.prepLim) for (k in sp.prepLim) fn(sp.prepLim[k]);
+  }
+
+  /* 限定菜的“拆到哪一步”：四种菜各自一套显隐/位置
+       crab   0 整只 · 1 卸左钳 · 2 卸右钳 · 3 掀背壳（见蟹黄）· 4 拆两半 + 肉
+       corn   0..8 米粒一颗颗爆成米花（前两下卸包叶）
+       oyster 0..3 每撬开一只，上盖翻到旁边、肉露出来
+       brain  0..3 每刷开一道，就揭下一片膜 */
+  function applyLimLook(prog) {
+    var sp = stallParts, mat = prepState.mat;
+    var prop = sp.prepLim && sp.prepLim[mat];
+    if (!prop) return;
+    var u = prop.userData || {};
+    var P = Math.max(0, prog | 0);
+    if (mat === 'crab') {
+      u.whole.visible = P < 4;
+      /* 卸下的钳子要“躺在板上”，不能竖着当管子：group 反向转回来抵消手臂的斜度，
+         再往外挪一格，看起来就是被掰下来摆在旁边。 */
+      var cL = P >= 1, cR = P >= 2;
+      u.clawL.visible = !cL; u.clawR.visible = !cR;     // 装上→拆下
+      u.clawL.position.set(0, 0, 0); u.clawL.rotation.set(0, 0, 0);
+      u.clawR.position.set(0, 0, 0); u.clawR.rotation.set(0, 0, 0);
+      u.offL.visible = cL; u.offR.visible = cR;         // 板上平放的那只钳
+      u.cap.visible = P < 3;
+      u.roe.visible = P >= 3 && P < 4;
+      u.meat.visible = P >= 4;
+    } else if (mat === 'corn') {
+      u.husk[0].visible = u.husk[1].visible = P < 2;
+      var n = Math.min(u.kernels.length, P);
+      for (var i = 0; i < u.kernels.length; i++) {
+        u.kernels[i].visible = i >= n;
+        var pp = u.pops[i];
+        pp.visible = i < n;
+        if (i < n) {
+          /* 米花要离开玉米棒、摊在板面前的空白处：两排四点，比散圆好看 */
+          var prow = i % 2, pcol = (i / 2) | 0;
+          pp.position.set(-0.048 + pcol * 0.032, 0.011, 0.038 + prow * 0.030);
+          pp.scale.setScalar(i === n - 1 ? Math.max(0.42, prepState.popT || 1) : 1);
+        } else {
+          pp.scale.setScalar(0.001);
+        }
+      }
+    } else if (mat === 'oyster') {
+      var list = u.list || [];
+      for (var o = 0; o < list.length; o++) {
+        list[o].flesh.visible = o < P;
+        if (o < P) list[o].top.rotation.x = -2.05;
+        else if (o === P) list[o].top.rotation.x = -1.52 * (prepState.charge || 0);
+        else list[o].top.rotation.x = 0;
+      }
+    } else if (mat === 'brain') {
+      u.skin.visible = P < 3;
+      var sts = u.strips || [];
+      for (var s = 0; s < sts.length; s++) {
+        var sp2 = sts[s];
+        sp2.position.copy(sp2.userData.home);
+        if (s < P) {                       // 撕下来的膜贴在靠锅那边（屏幕上方）
+          sp2.position.set(0.056 + s * 0.008, 0.006, -0.072 + s * 0.030);
+          sp2.rotation.set(-1.30, (s - 1) * 0.55, 0.32);
+        } else {
+          sp2.rotation.set(0, s * 0.22, 0);
+        }
+      }
+    }
   }
 
   /* 按进度刷备菜台的“长相”：
@@ -115,6 +183,7 @@ var mirrorTick = 0;
     var P = Math.max(0, prog | 0);
     prepState.prog = P;
     var sp = stallParts, mat = prepState.mat;
+    if (prepState.act === 'lim') { applyLimLook(P); return; }
     if (prepState.act === 'cut') {
       if (mat === 'bean' || !(sp.prepCuts && sp.prepCuts[mat])) {
         buildPods(P || 1);
@@ -719,6 +788,7 @@ var chaseZNow = 0, chaseLaneX = 1.62;
      所以 serve/alert 期每帧都调一次，推拉交给 applyPose 的插值做平滑。 */
   var _serveP = new T.Vector3(), _serveL = new T.Vector3();
   var _wokRim = new T.Vector3();
+  var prepPoseOverride = null;   // 仅探针：临时覆盖备菜机位
   function serveCamPose(outP, outL) {
     var wz = ST.stallZ + 0.35;
     // 竖屏只有一路机位：平视带微仰，锅沿高度看图
@@ -730,10 +800,20 @@ var chaseZNow = 0, chaseLaneX = 1.62;
     var dd = null;
     try { dd = global.Game && global.Game.__D && global.Game.__D(); } catch (e) {}
     if (dd && dd.prep) {
-      /* 备菜砧板特写：读数全在 3D 食材上（切了几段得看得清），所以单独一道机位。
-         锅边环/菜架不在这道机位的画面里，不会挡。 */
-      outP.set(ST.stallX + 1.10, 1.66, wz + 0.84);
-      outL.set(ST.stallX + 0.52, 1.12, wz + 0.56);
+      /* 备菜砧板特写：读数全在 3D 食材上（拆蟹的钳/壳/黄得看得清），所以单独一道机位。
+         板面世界坐标约 (stallX+0.52, 1.12, stallZ+0.92)，机位从玩家一侧斜上 0.5m 俯看，
+         让整块板占满画面中上半部，下面留 1/4 给操作面板。 */
+      if (prepPoseOverride) {
+        outP.copy(prepPoseOverride[0]); outL.copy(prepPoseOverride[1]);
+        return;
+      }
+      if (W.portrait) {
+        outP.set(ST.stallX + 0.92, 1.64, wz + 1.06);
+        outL.set(ST.stallX + 0.52, 1.03, wz + 0.56);
+      } else {
+        outP.set(ST.stallX + 0.95, 1.62, wz + 1.00);
+        outL.set(ST.stallX + 0.52, 1.03, wz + 0.56);
+      }
       return;
     }
     if (dd && (dd.dish || (dd.burnT || 0) > 0)) {
@@ -1013,6 +1093,9 @@ var chaseZNow = 0, chaseLaneX = 1.62;
             if (rn3.dry) rn3.dry.position.y = (rn3.dry.userData.baseY || 0) - hp * 0.010;
             if (rn3.wet) rn3.wet.position.y = (rn3.wet.userData.baseY || 0) - hp * 0.005;
           }
+        } else if (prepState.act === 'lim') {
+          var lpm = stallParts.prepLim && stallParts.prepLim[prepState.mat];
+          if (lpm) lpm.position.y = (lpm.userData.baseY || lpm.position.y) + hp * 0.026;
         } else if (prepState.mat === 'scallop') {
           /* 扇贝：整只壳跳一下 */
           if (stallParts.prepScallop) stallParts.prepScallop.position.y = (stallParts.prepScallop.userData.baseY || 0) + hp * 0.030;
@@ -1021,6 +1104,17 @@ var chaseZNow = 0, chaseLaneX = 1.62;
           stallParts.prepSquid.position.y = 0.015 + hp * 0.028;
           stallParts.prepSquid.rotation.z = hp * 0.18;
         }
+      }
+      /* 限定菜动效：生蚝蓄力掀盖 / 玉米米花弹开 */
+      if (prepState.act === 'lim') {
+        if (prepState.holdOn && prepState.mat === 'oyster') {
+          var lp2 = stallParts.prepLim && stallParts.prepLim.oyster;
+          var cur2 = lp2 && (lp2.userData.list || [])[prepState.prog | 0];
+          var ch = Math.min(1, (Date.now() - prepState.holdOn) / 700);
+          prepState.charge = ch;
+          if (cur2) cur2.top.rotation.x = -1.52 * ch;
+        }
+        if (prepState.popT < 1) prepState.popT = Math.min(1, prepState.popT + dt / 0.22);
       }
       /* 过水：水面在晃、气泡往上跑（泡开时才动；捞起沥水后只剩水珠） */
       if (prepState.act === 'rinse') {
@@ -1598,6 +1692,16 @@ var chaseZNow = 0, chaseLaneX = 1.62;
     setPhase: setPhase,
     update: update,
     ST: ST,
+    __prepPose: function (p, l) { prepPoseOverride = (p && l) ? [new T.Vector3(p[0], p[1], p[2]), new T.Vector3(l[0], l[1], l[2])] : null; },
+    // 调试机位：把当前目标位姿瞬间拍上去（探针用；生产不调用）
+    snapCam: function () {
+      camPos.copy(pose.pos);
+      lookM.lookAt(camPos, pose.look, up);
+      camQuat.setFromRotationMatrix(lookM);
+      cam.position.copy(camPos);
+      cam.quaternion.copy(camQuat);
+      return [cam.position.x, cam.position.y, cam.position.z];
+    },
     // 调试机位：自由看场景（生产代码不调用）
     debugView: function (p, l) {
       active = 'dbg';
@@ -1777,6 +1881,7 @@ var chaseZNow = 0, chaseLaneX = 1.62;
       prepState.mat = mat || '';
       prepState.act = act || 'cut';
       prepState.fling = -1; prepState.swing = -1; prepState.hop = 0; prepState.shell = -1; prepState.rip = 0;
+      prepState.charge = 0; prepState.holdOn = 0; prepState.popT = 1;
       stallParts.prepPieces.position.set(0, 0.012, 0);
       stallParts.prepPieces.rotation.set(0, 0, 0);
       eachPrepProp(function (o) { if (o) o.visible = false; });
@@ -1790,6 +1895,14 @@ var chaseZNow = 0, chaseLaneX = 1.62;
       } else if (prepState.act === 'rinse') {
         var rin = stallParts.prepRinses && stallParts.prepRinses[mat];
         if (rin) rin.root.visible = true;
+      } else if (prepState.act === 'lim') {
+        var lp = stallParts.prepLim && stallParts.prepLim[mat];
+        if (lp) {
+          lp.userData.baseY = lp.userData.baseY || lp.position.y;
+          lp.visible = true;
+        } else {
+          stallParts.prepPieces.visible = true;
+        }
       } else if (mat === 'scallop' && stallParts.prepScallop) {
         stallParts.prepScallop.visible = true;
       } else {
@@ -1800,9 +1913,24 @@ var chaseZNow = 0, chaseLaneX = 1.62;
     },
     prepSetCount: function (prog, swing) {
       if (!stallParts.prep) return;
+      if (prepState.act === 'lim') {
+        if (prepState.mat === 'corn') prepState.popT = 0.40;      // 米花从 0.4 弹到 1
+        if (prepState.mat === 'oyster') { prepState.charge = 0; prepState.holdOn = 0; }
+      }
       applyPrepLook(prog);
       if (swing) prepState.swing = 0;
       prepState.hop = 0.16;
+    },
+    /* 生蚝“按住撕壳”的蓄力进度：on=true 开始按、false 松开。
+       盖子的角度完全由按住时长决定，UI 只负责报时间 → 3D 不用猜。 */
+    prepHold: function (on) {
+      if (prepState.act !== 'lim' || prepState.mat !== 'oyster') return;
+      prepState.holdOn = on ? Date.now() : 0;
+      if (!on) {
+        var lp = stallParts.prepLim && stallParts.prepLim.oyster;
+        var cur = lp && (lp.userData.list || [])[prepState.prog | 0];
+        if (cur) cur.top.rotation.x = -1.52 * (prepState.charge || 0);
+      }
     },
     prepFling: function () { prepState.fling = 0; },
     /* 没处理就点下锅：砧板抖一下（配合 UI.float 的文字提示，让玩家知道该动哪里） */
