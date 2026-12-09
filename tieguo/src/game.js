@@ -141,9 +141,11 @@
   function limitedLeft() {
     return limitedList().length - limitedGot();
   }
+  /* 现钱解锁价：3 倍单价（取整到 10）。够贵，才不抺淡“看广告免费吃”的价值；
+     广告不可用时它也是唯一入口，太便宜会把这个限定菜变成纯数值奖励。 */
   function limitedPrice(d) {
     d = d || null;
-    return d ? Math.round(d.base * 3 / 10) * 10 : 0;
+    return d ? Math.round((d.base * 3) / 10) * 10 : 0;
   }
   /* 广告发奖后调这里；花钱解锁也走这里（byCash 只影响提示文案） */
   function unlockLimited(id, byCash) {

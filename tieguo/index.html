@@ -441,13 +441,13 @@ body.modal #hud{opacity:0;pointer-events:none}
 /* ===== 限定菜（看广告解锁 · 永久） ===== */
 #scLim{justify-content:center;align-items:center;padding:calc(6px + var(--safe-t)) 10px calc(6px + var(--safe-b))}
 #scLim .sheet{
-  position:relative;width:min(736px,94vw);height:min(346px,calc(100vh - 12px));
+  position:relative;width:min(736px,94vw);height:auto;max-height:min(346px,calc(100vh - 12px));
   padding:10px 14px 8px;display:flex;flex-direction:column;overflow:hidden;
 }
 #scLim .sheet h2{font-size:var(--t-lg);line-height:24px;padding-right:84px}
 #scLim .sheet .cap{position:absolute;left:108px;top:14px;margin:0;line-height:18px}
 #scLim .sheet .cap b{color:var(--c-ink);font-weight:800}
-#limList{flex:1 1 auto;min-height:0;margin-top:6px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;overscroll-behavior:contain}
+#limList{flex:0 1 auto;min-height:0;max-height:220px;margin-top:6px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;overscroll-behavior:contain}
 #limBack{position:static;width:100%!important;margin:6px 0 0!important;flex:0 0 auto;height:30px;font-size:var(--t-sm)}
 .lim-row{
   display:grid;grid-template-columns:38px minmax(0,1fr) 104px;align-items:center;gap:10px;
