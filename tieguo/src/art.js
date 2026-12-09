@@ -4534,7 +4534,10 @@
   /* 顶点色合并的资格判定：只有“纯色、不透明、不带贴图/自发光”的哑光面才进这个桶。
      颜色被烘成顶点色后，几百种不同色号就能并进同一个 draw call——
      街景真正的开销不是面数，而是材质种类数（每个材质一次绘制）。
-     带贴图/自发光/半透明的东西（招牌字、霓虹、雾气、人物贴图）全部原样保留。 */
+     带贴图/自发光/半透明的东西（招牌字、霓虹、雾气、人物贴图）全部原样保留。
+     2026-12-09 实测过「让带贴图的也进桶（按 map.uuid 分桶、染色烘顶点色）」：
+     home 380→365 calls、serve 209→213、三角形反而 149k→156k（合并丢了逐件视锥剔除），
+     纯负收益，已放弃。图集仍是唯一能再压缩 draw call 的路子，见 HANDOFF.md。 */
   function vcolorKey(m) {
     if (!m || m.map || m.emissiveMap || m.alphaMap || m.vertexColors) return null;
     if (m.transparent || (m.opacity != null && m.opacity < 1)) return null;
@@ -4625,6 +4628,7 @@
         var pm = proto[mk], po = { vertexColors: true, side: pm.side, fog: pm.fog !== false };
         if (pm.roughness != null) { po.roughness = pm.roughness; po.metalness = pm.metalness; }
         if (pm.flatShading != null) po.flatShading = pm.flatShading;
+        if (pm.map) po.map = pm.map;                    // 同桶共用同一张贴图，UV 原样不动
         m = new pm.constructor(po);
       }
       var mesh = new T.Mesh(G, m);
