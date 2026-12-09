@@ -26,8 +26,12 @@ const argOf = (k, d) => {
 const KBPS = argOf('kbps', '24');
 const RATE = argOf('rate', '24000');
 
+/* 掐静音：**头尾不能都用 detection=peak**。
+   2026-12-09 实测：头 peak + 尾 peak 连用时，zy/stinky.ogg 编码后从 −0.7dB 掉到 −16.5dB
+   （波形变成一片噪声，人声没了）。单独用头 peak 或尾 rms 都正常。
+   所以头用 peak（抢在句首气声之前），尾 revert 后一律用默认 rms。 */
 const TRIM = 'silenceremove=start_periods=1:start_threshold=-45dB:detection=peak,'
-  + 'areverse,silenceremove=start_periods=1:start_threshold=-45dB:detection=peak,areverse';
+  + 'areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse';
 
 const dirs = fs.readdirSync(SRC).filter((d) => fs.statSync(path.join(SRC, d)).isDirectory());
 let before = 0, after = 0, n = 0, fail = 0;
