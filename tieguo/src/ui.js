@@ -982,13 +982,13 @@
       $('dexList').innerHTML = G.DISHES.map(function (d) {
         var x = (S.dex && S.dex[d.id]) || { n: 0, best: 0 };
         var locked = !d.limited && (d.unlock || 0) > day;
-        if (d.limited && !locked && !(S.dex && S.dex[d.id])) {
-          // 限定菜从没解锁过：图鉴里给个“见过广告就能吃到”的钩子，不报解锁天数
+        if (d.limited && !(G.limitedUnlocked && G.limitedUnlocked(d.id))) {
+          // 限定菜还没解锁：图鉴里给个“看广告能拿”的钩子，不报解锁天数
           return '<div class="dex locked"><span class="d-emoji">' + (d.limEmoji || '🎁') + '</span>' +
             '<div style="flex:1;min-width:0"><div style="font-weight:900;font-size:11.5px">' + d.name +
             ' <em style="font-style:normal;font-size:10px;color:#7d6250">限定 · 看广告解锁</em></div>' +
             '<div style="font-size:10px;color:#8a715c;line-height:1.35;margin-top:1px">' + (d.desc || '') + '</div></div>' +
-            '<span class="d-n">没吃过</span></div>';
+            '<span class="d-n">未解锁</span></div>';
         }
         var pct = Math.min(100, x.n / 150 * 100);
         if (locked) {
@@ -1674,14 +1674,14 @@
     if (p === lastPhase) return;
     lastPhase = p;
     // 结算/买店这种「阅读页」要藏掉顶角的工具按钮，否则压在面板上
-    if (global.document && document.body) document.body.classList.toggle('page-read', p === 'result' || p === 'cityShop' || p === 'up' || p === 'board' || p === 'pick' || p === 'set');
+    if (global.document && document.body) document.body.classList.toggle('page-read', p === 'result' || p === 'cityShop' || p === 'up' || p === 'board' || p === 'pick' || p === 'set' || p === 'lim');
     var map = {
-      home: 'scHome', pick: 'scPick', up: 'scUp', board: 'scBoard', set: 'scSet',
+      home: 'scHome', pick: 'scPick', up: 'scUp', board: 'scBoard', set: 'scSet', lim: 'scLim',
       ride: 'scRide', setup: null, serve: 'scServe', alert: 'scServe',
       chase: 'scRide', result: 'scResult',
       city: 'scCity', cityShop: 'scCityBuy'
     };
-    ['scHome', 'scPick', 'scSet', 'scUp', 'scBoard', 'scRide', 'scServe', 'scResult', 'scCity', 'scCityBuy', 'alertBox', 'setupTip', 'packBar'].forEach(function (id) {
+    ['scHome', 'scPick', 'scSet', 'scUp', 'scBoard', 'scRide', 'scServe', 'scResult', 'scCity', 'scCityBuy', 'scLim', 'alertBox', 'setupTip', 'packBar'].forEach(function (id) {
       var n = $(id);
       if (n) n.classList.add('hide');
     });
@@ -1691,7 +1691,7 @@
     if (p === 'set') { try { paintSetStat(); } catch (e) {} }
     // 弹窗类屏（家里/升级/纪录/结算）遮住 HUD，否则金额胶囊会压在面板标题上
     document.body.dataset.phase = p;
-    document.body.classList.toggle('modal', p === 'home' || p === 'up' || p === 'board' || p === 'set' || p === 'result' || p === 'pick' || p === 'city' || p === 'cityShop');
+    document.body.classList.toggle('modal', p === 'home' || p === 'up' || p === 'board' || p === 'set' || p === 'result' || p === 'pick' || p === 'city' || p === 'cityShop' || p === 'lim');
 
     $('hud').classList.toggle('on', p === 'ride' || p === 'serve' || p === 'alert' || p === 'chase' || p === 'result');
     $('danger').classList.toggle('on', p === 'alert' || p === 'chase');
@@ -2900,6 +2900,11 @@
     });
     $('upBack').addEventListener('click', function () { showPhase('home'); });
     $('boardBack').addEventListener('click', function () { showPhase('home'); });
+    if ($('limBack')) $('limBack').addEventListener('click', function () {
+      paintShelf();
+      var ph = (G.S && G.S.phase) || 'serve';
+      showPhase(ph === 'home' || ph === 'up' || ph === 'board' ? ph : 'serve');
+    });
     $('boardReset').addEventListener('click', function () { wipeSave($('boardReset')); });
     // ---- 目标达成结局
     var wg = $('btnWinGo');
@@ -2930,7 +2935,7 @@
       if (!shelf) return;
       shelf.innerHTML = '';
       var pool = (G.dishPool ? G.dishPool() : G.DISHES).slice();
-      // 限定菜排第一：它是“今晚的新鲜货”，藏在横向滚动最右边等于没做
+      // 限定入口排第一：它是新内容入口，藏在横向滚动最右边等于没做
       pool.sort(function (a, b) { return (b.limited ? 1 : 0) - (a.limited ? 1 : 0); });
       pool.forEach(function (d) {
         var gi = G.DISHES.indexOf(d);
@@ -2940,7 +2945,7 @@
         b.innerHTML = dishIco(d) +
           '<span class="d-col"><span class="d-name">' + d.name + '</span>' +
           '<span class="d-price">¥' + d.base + '</span></span>' +
-          '<span class="d-tip">' + (d.limited ? '限定 · ' : '') + (d.tip || '') + '</span>';
+          '<span class="d-tip">' + (d.tip || '') + '</span>';
         b.addEventListener('click', function () { (G.tapDish || G.startDish)(gi); });
         shelf.appendChild(b);
       });
@@ -2955,24 +2960,23 @@
         lb.disabled = true;
         shelf.appendChild(lb);
       }
-      /* 限定菜：今晚那道没解锁就摆一张可点的“上锁”卡——它不是一个装饰，
-         点它就是广告入口（广告不可用时降级成现钱解锁，按钮上直接写价格）。 */
-      var lim = G.limitedToday ? G.limitedToday() : null;
-      if (lim && !(G.limitedOpen && G.limitedOpen())) {
-        var adsOk = limUnlockMode() === 'ad';
-        var pw = G.limitedPrice ? G.limitedPrice() : 0;
-        var cb = document.createElement('button');
-        cb.className = 'dish lim-lock';
-        cb.setAttribute('data-dish', lim.id);
-        cb.innerHTML = dishIco(lim) + '<span class="d-col"><span class="d-name">' + lim.name +
-          '</span><span class="d-price">' + (adsOk ? '📺 解锁今晚' : '¥' + pw + ' 解锁') + '</span></span>' +
-          '<span class="d-tip">限定 · 只卖今晚</span>';
-        cb.addEventListener('click', function () { adUnlockDish(cb); });
-        shelf.insertBefore(cb, shelf.firstChild);
+      /* 限定菜入口：还有没解锁的就摆一张“礼物盒”卡（x/4），点开限定面板逐个看广告解锁。
+         永久解锁之后不再“每晚一道”，放 4 张锁卡会把常驻菜挤到屏幕外，所以收成一个入口。 */
+      var limLeft = G.limitedLeft ? G.limitedLeft() : 0;
+      if (limLeft > 0) {
+        var limAll = G.limitedList ? G.limitedList().length : 4;
+        var ent = document.createElement('button');
+        ent.className = 'dish lim-entry';
+        ent.setAttribute('data-dish', 'lim');
+        ent.innerHTML = '<span class="d-emoji">🎁</span><span class="d-col"><span class="d-name">限定菜</span>' +
+          '<span class="d-price">' + (G.limitedGot() || 0) + '/' + limAll + '</span></span>' +
+          '<span class="d-tip">看广告解锁 · 永久</span>';
+        ent.addEventListener('click', function () { openLim(); });
+        shelf.insertBefore(ent, shelf.firstChild);
         // 第一次见到这张卡：一句话说清它是什么，别让玩家以为是个摆设
         if (!(G.S.seenTip && G.S.seenTip.limIntro)) {
           G.S.seenTip = G.S.seenTip || {}; G.S.seenTip.limIntro = 1;
-          setTimeout(function () { float('限定菜 · 点这张卡看广告解锁今晚', '#ffd68c', 0.6, 0.44); }, 600);
+          setTimeout(function () { float('限定菜 · 进去看广告解锁，解锁了就永久能卖', '#ffd68c', 0.6, 0.44); }, 600);
         }
       }
     };
@@ -2985,26 +2989,67 @@
       try { return Ads.state('rewarded') === 'ok' ? 'ad' : 'cash'; } catch (e) { return 'cash'; }
     }
 
+    /* 限定面板：4 道限定菜一屏看完，行内直接“看广告解锁”。
+       为什么不做成菜架上的 4 张锁卡：菜架是横向滚动的，锁卡会把它挤出去，
+       而且“还没解锁的四道菜”本身就该一起比较单价/玩法，而不是逐晚才见到一道。 */
+    function paintLim() {
+      var host = $('limList');
+      if (!host) return;
+      var adsOk = limUnlockMode() === 'ad';
+      var list = (G.limitedList ? G.limitedList() : []);
+      var got = G.limitedGot ? G.limitedGot() : 0;
+      if ($('limCap')) {
+        $('limCap').innerHTML = '已解锁 <b>' + got + '/' + list.length + '</b> · ' +
+          (adsOk ? '看一条广告解锁一道，解锁后永久进菜架' : '广告没加载，先花现钱解锁');
+      }
+      host.innerHTML = '';
+      list.forEach(function (d) {
+        var ok = G.limitedUnlocked ? G.limitedUnlocked(d.id) : false;
+        var row = document.createElement('div');
+        row.className = 'lim-row' + (ok ? ' got' : '');
+        row.innerHTML = '<span class="lim-ico">' + dishIco(d) + '</span>' +
+          '<div class="lim-main"><div class="lim-top"><b>' + d.name + '</b>' +
+          '<em>¥' + d.base + ' · ' + (d.tip || '') + '</em></div>' +
+          '<div class="lim-desc">' + (d.desc || '') + '</div></div>';
+        var btn = document.createElement('button');
+        btn.className = 'btn' + (ok ? ' ghost' : '');
+        btn.disabled = !!ok;
+        btn.textContent = ok ? '已解锁 · 常驻' : (adsOk ? '📺 解锁' : '¥' + (G.limitedPrice ? G.limitedPrice(d) : 0) + ' 解锁');
+        if (!ok) btn.addEventListener('click', function () { adUnlockDish(d.id, btn); });
+        row.appendChild(btn);
+        host.appendChild(row);
+      });
+    }
+
+    function openLim() {
+      paintLim();
+      showPhase('lim');
+    }
+
     /* 限定菜解锁：优先广告（复用 Ads.showRewarded，只有 isEnded 才发奖）；
        广告不可用（无 SDK / 未配广告位）就像现钱解锁，让这条内容在预览环境里也能测。 */
-    function adUnlockDish(btn) {
-      var lim = G.limitedToday ? G.limitedToday() : null;
-      if (!lim) return;
+    function adUnlockDish(id, btn) {
+      var d = G.limitedDish ? G.limitedDish(id) : null;
+      if (!d) return;
       if (btn) btn.disabled = true;
-      function done() { if (btn) btn.disabled = false; try { refreshHud(); refreshHome(); } catch (e) {} paintShelf(); }
-      var adsOk = limUnlockMode() === 'ad';
-      if (!adsOk) {
-        var r = G.unlockLimited(true);
-        if (!r.ok && r.why === 'poor') float('钱不够 · ¥' + (G.limitedPrice ? G.limitedPrice() : 0), '#ffb0a0', 0.5, 0.4);
+      function done() {
+        if (btn) btn.disabled = false;
+        try { refreshHud(); refreshHome(); } catch (e) {}
+        paintShelf(); paintLim();
+      }
+      var pw = G.limitedPrice ? G.limitedPrice(d) : 0;
+      if (limUnlockMode() !== 'ad') {
+        var r = G.unlockLimited(id, true);
+        if (!r.ok && r.why === 'poor') float('钱不够 · ¥' + pw, '#ffb0a0', 0.5, 0.4);
         done();
         return;
       }
       float('广告加载中…', '#ffe6bd', 0.4, 0.4);
       Ads.showRewarded({
-        onReward: function () { G.unlockLimited(false); done(); },
+        onReward: function () { G.unlockLimited(id, false); done(); },
         onSkip: function () { float('看完整条才给解锁', '#ffb0a0', 0.5, 0.4); done(); },
         onFail: function () {
-          float('广告暂时看不了 · 可花 ¥' + (G.limitedPrice ? G.limitedPrice() : 0) + ' 解锁', '#ffb0a0', 0.6, 0.4);
+          float('广告暂时看不了 · 可花 ¥' + pw + ' 解锁', '#ffb0a0', 0.6, 0.4);
           done();
         }
       });

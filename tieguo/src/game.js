@@ -93,9 +93,9 @@
       tip: '最贵 · 绿区最窄', desc: '牛柳只炒三成熟，多一秒都显老。' },
 
     /* ---- 限定菜（limited: 1）
-       不进天数解锁序列，也不常驻菜架：每晚按日子轮换一道，只能**看广告解锁当晚**。
-       设计意图：给广告一个“内容型”奖励（不是发钱/加时间那种纯数值），玩家为了尝新菜愿意看；
-       只解锁一晚 → 不稀释“限量感”，也不会让肝度换一次性永久内容变得不划算。 */
+       不进天数解锁序列，也不常驻菜架：初始是锁着的，**看广告解锁一次就永久**入菜架。
+       设计意图：给广告一个“内容型”奖励（不是发钱/加时间那种纯数值），玩家为了一个新菜式
+       愿意看；永久解锁让“看了广告却没吃到”这种失落感不会出现。 */
     { id: 'crab', name: '香辣蟹', emoji: '🦀', base: 880, spec: 8, color: '#c8402a', win: 0.70, heat: 0.82, unlock: 99, spicy: 2, pref: 'chili',
       limited: 1, limEmoji: '🦀',
       tip: '限定 · 一单顶五单', desc: '壳要炒红，钳子里的肉不能老。' },
@@ -110,55 +110,61 @@
       tip: '限定 · 老客才敢点', desc: '敢吃的人不多，但吃过的都回头。' }
   ];
 
-  /* 可点菜品：按天数解锁；限定菜只在「当晚已解锁」时才入池 */
+  /* 可点菜品：常驻菜按天数解锁；限定菜**解锁一次就永久**进菜架 */
   function dishPool() {
     var day = S.day || 1;
     var pool = DISHES.filter(function (d) { return !d.limited && day >= (d.unlock || 0); });
-    var lim = limitedToday();
-    if (lim && limitedOpen()) pool.push(lim);
+    DISHES.forEach(function (d) { if (d.limited && limitedUnlocked(d.id)) pool.push(d); });
     return pool;
   }
 
   /* ---------------------------------------------------------------- 限定菜
-     每晚按日子轮换一道（同一晚重进游戏不变），只能看广告解锁**今晚**可卖。
-     看广告的入口在菜架：锁着的那道菜点一下就是广告；广告不可用时降级成现钱解锁
-     （价格 = 单价 ×3），保证 H5 预览/无 SDK 的环境里这条内容也能被测到。 */
+     4 道看不看广告都能拿到的“特殊菜”：不进天数解锁序列，**看广告解锁一次就永久**
+     （用户 2026-12-09 拍板：不要每日轮换，解锁就是永久拥有）。
+     广告不可用时降级成现钱解锁（价格 = 单价 ×3），保证 H5 预览/无 SDK 环境也能测。 */
   var LIM_IDS = ['crab', 'corn', 'oyster', 'brain'];
-  function limitedToday() {
-    var day = Math.max(1, S.day || 1);
-    var i = (day + (S.streak || 0)) % LIM_IDS.length;
-    return DISHES.filter(function (d) { return d.id === LIM_IDS[i]; })[0] || null;
+  function limitedList() {
+    return DISHES.filter(function (d) { return d.limited; });
   }
-  /* 今晚有没有解锁：解锁记的是“哪一天解锁的”，跨天自动失效 */
-  function limitedOpen() {
-    var lim = limitedToday();
-    if (!lim) return false;
-    return S.limOpen === lim.id && +S.limDay === (S.day || 1);
+  function limitedDish(id) {
+    return DISHES.filter(function (d) { return d.id === id; })[0] || null;
   }
-  function limitedPrice() {
-    var lim = limitedToday();
-    return lim ? Math.round(lim.base * 3 / 10) * 10 : 0;
+  function limitedUnlocked(id) {
+    return !!(S.limUnl && S.limUnl[id]);
+  }
+  /* 已解锁几道 / 还剩几道（菜架入口与限定面板用） */
+  function limitedGot() {
+    var n = 0;
+    limitedList().forEach(function (d) { if (limitedUnlocked(d.id)) n++; });
+    return n;
+  }
+  function limitedLeft() {
+    return limitedList().length - limitedGot();
+  }
+  function limitedPrice(d) {
+    d = d || null;
+    return d ? Math.round(d.base * 3 / 10) * 10 : 0;
   }
   /* 广告发奖后调这里；花钱解锁也走这里（byCash 只影响提示文案） */
-  function unlockLimited(byCash) {
-    var lim = limitedToday();
-    if (!lim) return { ok: false, why: 'no_dish' };
-    if (limitedOpen()) return { ok: false, why: 'already' };
+  function unlockLimited(id, byCash) {
+    var d = limitedDish(id);
+    if (!d) return { ok: false, why: 'no_dish' };
+    if (limitedUnlocked(id)) return { ok: false, why: 'already' };
+    var price = limitedPrice(d);
     if (byCash) {
-      var price = limitedPrice();
       if ((S.money || 0) < price) return { ok: false, why: 'poor' };
       S.money -= price;
     }
-    S.limOpen = lim.id;
-    S.limDay = S.day || 1;
+    S.limUnl = S.limUnl || {};
+    S.limUnl[id] = 1;
     S.dex = S.dex || {};
-    S.dex[lim.id] = 1;                 // 图鉴里记一笔：吃过就算见过这个世面
+    S.dex[id] = 1;                     // 图鉴里记一笔：吃过就算见过这个世面
     save();
     if (D) D.limDirty = 1;             // 让 UI 重画菜架
-    try { UI.float(byCash ? ('¥' + limitedPrice() + ' · 今晚卖得了' + lim.name) : ('限定解锁 · ' + lim.name),
+    try { UI.float(byCash ? ('¥' + price + ' · ' + d.name + '永久入菜架') : (d.name + ' 已解锁 · 永久入菜架'),
       '#8ce08a', 0.5, 0.42); } catch (e) {}
     try { SFX.sfx('bell'); } catch (e) {}
-    return { ok: true, dish: lim, price: limitedPrice() };
+    return { ok: true, dish: d, price: price };
   }
   /* 顾客点菜：便宜的常见、贵的稀罕。主题周可以改权重（素菜周：便宜菜 ×3） */
   function rollDish() {
@@ -168,7 +174,7 @@
     for (var i = 0; i < pool.length; i++) {
       var w = 1200 / (pool[i].base + 240);
       if (bias.cheap && pool[i].base < 350) w *= bias.cheap;
-      if (pool[i].limited) w *= 2.2;          // 限定菜是今晚的主打，点单权重给一点偏
+      if (pool[i].limited) w *= 1.6;          // 限定菜是高价稀罕货，但不是每单都点
       ws.push(w); tot += w;
     }
     var r = Math.random() * tot, acc = 0;
@@ -352,7 +358,7 @@
     ach: {}, dex: {}, dgoalDone: 0, boostNext: 0, regulars: [],
     streak: 0, todayKey: '', adTrafficDay: 0,
     bestNet: 0, playSec: 0, pendingNight: null,
-    limDay: 0, limOpen: '',   // 限定菜：哪一天解锁的 + 解锁了哪道
+    limUnl: {},               // 限定菜：解锁过的 id → 1（永久）
     bub: 1,       // 画面提示气泡：0 = 干净模式（备菜只剩食材和刀，不显示文字/点/说明）
     seenTip: {}   // 一次性小提示：键=提示 id，值=1。跟存档走，见过就不再弹
   };
@@ -499,7 +505,7 @@
     { id: 'shop', name: '有店面了', desc: '盘下一间自己的店', pay: 0, ok: function () { return !!S.shop; } },
     { id: 'squid', name: '鱿鱼杀手', desc: '铁板鱿鱼出餐 100 份', pay: 4000, ok: function () { return (S.dex.squid && S.dex.squid.n) >= 100; } },
     // 图鉴全神级：12 道常驻菜都做过 100 分 → 一次性大额（也是中长期钱的去处前的“回血”）
-    // 限定菜不参与：它一晚一道、还得看广告解锁，拿它当成就条件等于把成就变成广告任务
+    // 限定菜不参与：它得看广告解锁，拿它当成就条件等于把成就变成广告任务
     { id: 'dexall', name: '百味封神', desc: '12 道菜全部做到神级', pay: 80000, ok: function () {
       for (var i = 0; i < DISHES.length; i++) {
         if (DISHES[i].limited) continue;
@@ -564,8 +570,10 @@
       S.todayKey = typeof o.todayKey === 'string' ? o.todayKey : '';
       S.tutDone = !!o.tutDone;
       S.seenTip = (o.seenTip && typeof o.seenTip === 'object') ? o.seenTip : {};
-      S.limDay = +o.limDay || 0;
-      S.limOpen = typeof o.limOpen === 'string' ? o.limOpen : '';
+      /* 限定菜：现在是「解锁过就永久」。旧存档里只有一晚的 limOpen/limDay，
+         干脆也升成永久（那时候是每晚轮换，升级后白送一道，不伤体验） */
+      S.limUnl = (o.limUnl && typeof o.limUnl === 'object') ? o.limUnl : {};
+      if (typeof o.limOpen === 'string' && o.limOpen) S.limUnl[o.limOpen] = 1;
       S.firstRun = false;
     } catch (e) { /* 坏档就当新档 */ }
   }
@@ -697,7 +705,7 @@
         regulars: S.regulars || [], lastEvent: S.lastEvent || '',
         streak: S.streak || 0, todayKey: S.todayKey || '',
         seenTip: S.seenTip || {},
-        limDay: S.limDay || 0, limOpen: S.limOpen || '',
+        limUnl: S.limUnl || {},
         t: Date.now(), playtime: Math.round((S.playSec || 0))
       };
       json = JSON.stringify(obj);
@@ -759,7 +767,7 @@
     S.money = 0; S.day = 1; S.rep = 60; S.bike = 1; S.wok = 1; S.stall = 1; S.deco = 1;
     S.shop = 0; S.best = 0; S.board = []; S.firstRun = true; S.goal = 0; S.won = 0;
     S.ach = {}; S.dex = {}; S.cleanDays = 0; S.dgoalDone = 0; S.boostNext = 0;
-    S.limDay = 0; S.limOpen = '';
+    S.limUnl = {};
     S.regulars = []; S.lastEvent = '';
     S.seenTip = {};
     S.cityBuff = null;
@@ -2824,8 +2832,9 @@
   global.Game = {
     boot: boot, S: S, CFG: CFG, DISHES: DISHES, PLACES: PLACES, UP: UP, STORE: STORE,
     clearLitter: clearLitter, wantText: wantText, dishPool: dishPool, rollWant: rollWant, sayOrder: sayOrder,
-    /* 限定菜：UI 画菜架 / 广告发奖用 */
-    limitedToday: limitedToday, limitedOpen: limitedOpen, limitedPrice: limitedPrice, unlockLimited: unlockLimited,
+    /* 限定菜：UI 画菜架 / 限定面板 / 广告发奖用 */
+    limitedList: limitedList, limitedUnlocked: limitedUnlocked, limitedGot: limitedGot, limitedLeft: limitedLeft,
+    limitedPrice: limitedPrice, unlockLimited: unlockLimited, limitedDish: limitedDish,
     SHOP_PRICE: SHOP_PRICE, GOALS: GOALS,
     target: goalTarget, goalInfo: goalInfo,
     goPick: goPick, depart: depart, backHome: backHome,

@@ -75,6 +75,8 @@ RELEASE-GATE.md         发布闸门（硬规则）
 8. 存档 localStorage（`yanshi_baofu_v2`，存 S.board 最近 5 条）；云榜 `hlirgnz1fxsnhj100n` 已接入，云端不可读时自动退回本地榜
 9. SDK 配置三态（`SDKCFG.state()`）：`unconfigured` 没配 ID / `no_runtime` 配了但宿主没注入 tap / `ok` 正常
 10. **广告位仍未在新 app 下申请**（代码里旧的是 1054323，属已删除的 1073718）→ 广告入口按 `unconfigured` 自动隐藏，属预期行为
+11. 限定菜：4 道（香辣虾 / 炭烤玉米 / 蒜蓉生蚝 / 麻辣脑花），菜架首张「🎁 限定菜 x/4」进面板，
+    看一条广告解锁一道，**解锁一次永久**（`S.limUnl`）；广告不可用时降级成现钱解锁
 
 > 术语：旧版「城管」统一改「巡检员」，降低审核风险。
 

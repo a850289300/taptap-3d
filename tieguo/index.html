@@ -438,6 +438,33 @@ body.modal #hud{opacity:0;pointer-events:none}
 }
 #pickBack{height:30px;font-size:var(--t-sm)}
 
+/* ===== 限定菜（看广告解锁 · 永久） ===== */
+#scLim{justify-content:center;align-items:center;padding:calc(6px + var(--safe-t)) 10px calc(6px + var(--safe-b))}
+#scLim .sheet{
+  position:relative;width:min(736px,94vw);height:min(346px,calc(100vh - 12px));
+  padding:10px 14px 8px;display:flex;flex-direction:column;overflow:hidden;
+}
+#scLim .sheet h2{font-size:var(--t-lg);line-height:24px;padding-right:84px}
+#scLim .sheet .cap{position:absolute;left:108px;top:14px;margin:0;line-height:18px}
+#scLim .sheet .cap b{color:var(--c-ink);font-weight:800}
+#limList{flex:1 1 auto;min-height:0;margin-top:6px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;overscroll-behavior:contain}
+#limBack{position:static;width:100%!important;margin:6px 0 0!important;flex:0 0 auto;height:30px;font-size:var(--t-sm)}
+.lim-row{
+  display:grid;grid-template-columns:38px minmax(0,1fr) 104px;align-items:center;gap:10px;
+  padding:7px 2px;border-top:1px solid rgba(36,26,19,.14);
+}
+.lim-row:first-child{border-top:none}
+.lim-row.got{opacity:.78}
+.lim-ico{width:38px;height:38px;border-radius:var(--r);background:var(--c-paper-2);display:grid;place-items:center}
+.lim-ico .d-emoji{font-size:22px;line-height:1}
+.lim-ico .d-ico{width:30px;height:30px;display:block}
+.lim-main{min-width:0}
+.lim-top{display:flex;align-items:baseline;gap:8px}
+.lim-top b{font-size:var(--t-md);font-weight:800;color:var(--c-ink);white-space:nowrap}
+.lim-top em{font-style:normal;font-size:var(--t-xs);color:#a06a1e;font-weight:700;white-space:nowrap}
+.lim-desc{font-size:var(--t-xs);color:var(--c-ink-2);line-height:1.35;margin-top:2px}
+.lim-row .btn{height:30px;font-size:var(--t-sm);white-space:nowrap}
+
 /* ===== 升级 ===== */
 #scUp{justify-content:center;align-items:center;padding:calc(6px + var(--safe-t)) 10px calc(6px + var(--safe-b))}
 #scUp .sheet{
@@ -1393,18 +1420,18 @@ body.fx-off .tut-hl::after{animation:none!important}
   .serve-dock #shelf .dish .d-tip{display:none}
 }
   .serve-dock #shelf .dish.locked{opacity:.45;filter:grayscale(.7);cursor:not-allowed}
-  /* 限定菜：上锁但**可点**——它就是广告入口，不能灰成装饰 */
-  .serve-dock #shelf .dish.lim-lock{
-    opacity:1;filter:none;cursor:pointer;
-    border-color:rgba(214,140,46,.72);
-    background:linear-gradient(180deg,rgba(255,196,92,.16),rgba(196,72,40,.10));
-  }
-  .serve-dock #shelf .dish.lim-lock .d-price{color:#ffb648}
-  /* 今晚已解锁的限定菜：和常驻菜区分开，否则玩家不知道它在卖“限时” */
+  /* 已解锁的限定菜：和常驻菜区分开，让玩家记得这是看广告换来的 */
   .serve-dock #shelf .dish.lim{
     border-color:rgba(214,140,46,.55);
     box-shadow:inset 0 0 0 1px rgba(255,196,92,.22);
   }
+  /* 限定菜入口卡（礼物盒 + x/4） */
+  .serve-dock #shelf .dish.lim-entry{
+    border-style:dashed;border-color:rgba(214,140,46,.7);
+    background:linear-gradient(180deg,rgba(255,196,92,.18),rgba(196,72,40,.08));
+  }
+  .serve-dock #shelf .dish.lim-entry .d-emoji{font-size:20px}
+  .serve-dock #shelf .dish.lim-entry .d-price{color:#ffb648}
   .serve-dock #shelf .dish.lim .d-price{color:#ffc46b}
 }
 /* 顾客口味要求：单独一行，对上了绿、还差着红 */
@@ -1635,6 +1662,18 @@ body.fx-off .tut-hl::after{animation:none!important}
     </div>
     <div class="scroll" id="upList"></div>
     <button class="btn ghost" id="upBack">回屋 · 出去攒钱</button>
+  </div>
+</div>
+
+<div id="scLim" class="screen hide">
+  <div class="scrim"></div>
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>限定菜</h2>
+      <div class="cap" id="limCap">看一条广告解锁一道，解锁后永久进菜架</div>
+    </div>
+    <div class="scroll" id="limList"></div>
+    <button class="btn ghost" id="limBack">回去摆摊</button>
   </div>
 </div>
 
