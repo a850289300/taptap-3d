@@ -961,11 +961,39 @@
     cut: { max: 8, label: '段' },
     egg: { max: 2, label: '下' },
     rinse: { max: 2, label: '下' },
-    peel: { max: 1, label: '下' }
+    peel: { max: 1, label: '下' },
+    lim: { max: 4, label: '步' }
   };
-  function prepAct(dish) { return dish ? (PREP_3D[dish.id] || null) : null; }
+
+  /* ---- 限定菜的专属备菜：四道菜四种手感，不再只是“切几段”换个皮（用户：不然很无趣）
+       order  拆蟹：按顺序掰钳 → 掀壳 → 挑黄，点错部位算“掰坏”
+       rapid  爆玉米：连点，手一停火就断（肉眼看粒一颗颗爆开）
+       hold   撬生蚝：按住蓄力，松早了壳没开
+       swipe  撕脑花膜：左右划开，一下一道口子 */
+  var LIM_PREP = {
+    crab: {
+      g: 'order', max: 4, sfx: 'chop', ttl: '拆蟹', pad: '🦀',
+      steps: ['掰左钳', '掰右钳', '掀背壳', '挑蟹黄'],
+      ok: '拆得干净 · 肉整块', ng: '掰坏了 · 壳碎进肉里'
+    },
+    corn: {
+      g: 'rapid', max: 8, sfx: 'crack', ttl: '爆玉米', pad: '🌽', gap: 520,
+      steps: [], ok: '全爆开 · 一颗没糊', ng: '火断了 · 夹生的多'
+    },
+    oyster: {
+      g: 'hold', max: 3, sfx: 'wipe', ttl: '撬生蚝', pad: '🦪', ms: 700,
+      steps: [], ok: '三只壳都开了', ng: '壳撬碎了 · 带壳渣'
+    },
+    brain: {
+      g: 'swipe', max: 3, sfx: 'wipe', ttl: '撕脑花膜', pad: '🧠', px: 46,
+      steps: [], ok: '膜去净了 · 一点不腥', ng: '膜撕破了 · 腥'
+    }
+  };
+  function limPrep(dish) { return dish && dish.limited ? (LIM_PREP[dish.id] || null) : null; }
+  function prepAct(dish) { return dish ? (dish.limited ? 'lim' : (PREP_3D[dish.id] || null)) : null; }
   function actSpec(act, dish) {
     if (act === 'cut') return dishSpec(dish);
+    if (act === 'lim') { var lp = limPrep(dish); return lp ? lp.max : 4; }
     return PREP_ACT[act] ? PREP_ACT[act].max : 1;
   }
   var PIECE_KNOB = {
@@ -1003,8 +1031,10 @@
     }
     D.prep = {
       idx: idx, dish: dish, mat: dish.id, pool: pool, act: prepAct(dish),
-      step: 'pick', miss: 0, prog: 0, cuts: 0, lastJudge: ''
+      step: 'pick', miss: 0, prog: 0, cuts: 0, lastJudge: '', faults: 0, lastAt: 0
     };
+    var lp0 = limPrep(dish);
+    if (lp0) { D.prep.g = lp0.g; D.prep.max = lp0.max; }
     try { SFX.sfx('click'); } catch (e) {}
     return true;
   }
@@ -1043,6 +1073,7 @@
     var P = D && D.prep;
     if (!P || P.step !== 'work') return null;
     var act = P.act || 'cut';
+    if (act === 'lim') return 'need';          // 限定菜走 prepLimit，不是“点一下切一刀”
     var sp = actSpec(act, P.dish);
     /* 切类：**不受规格限制**，1→2→4→8 一路切到头为止（规格只是评分档，不是闸门）
        ——玩家想切碎就该能切碎，切太碎由 prepFinish 判“切得太碎”扣档 */
@@ -1075,6 +1106,39 @@
     return j;
   }
 
+  /* 限定菜的备菜动作：每一下由 UI 传“做得对不对”进来
+       ok=true  → 进度 +1，满格记 'spec'
+       ok=false → 记一次失误（顺序错 / 壳没开 / 膜撕破 / 火断了），不扣进度但扣评价 */
+  function prepLimit(ok) {
+    var P = D && D.prep;
+    if (!P || P.step !== 'work' || P.act !== 'lim') return null;
+    var cfg = limPrep(P.dish);
+    if (!cfg) return null;
+    if (!ok) {
+      P.faults = (P.faults || 0) + 1;
+      P.lastJudge = 'off';
+      try { SFX.sfx('tossMiss'); } catch (e) {}
+      try { haptic(10); } catch (e) {}
+      try { if (global.World && World.prepNudge) World.prepNudge(); } catch (e) {}
+      return 'off';
+    }
+    if (P.prog >= cfg.max) return 'max';
+    if (cfg.g === 'rapid') {
+      /* 连点类：间隔太长 = 火断了，照样进一格但记一次失误 */
+      var t = Date.now();
+      if (P.lastAt && (t - P.lastAt) > cfg.gap) {
+        P.faults = (P.faults || 0) + 1;
+        try { UI.float('火断了 · 玉米凉了', '#ffc07a', 0.45, 0.44); } catch (e) {}
+      }
+      P.lastAt = t;
+    }
+    P.prog++; P.cuts++;
+    P.lastJudge = P.prog >= cfg.max ? 'spec' : 'near';
+    try { SFX.sfx(cfg.sfx || 'chop'); } catch (e) {}
+    try { haptic(8); } catch (e) {}
+    return P.lastJudge;
+  }
+
   /* 下锅：进度换算成起点熟度 + 火候窗口宽窄（规格对上再加一档） */
   function prepFinish() {
     var P = D && D.prep;
@@ -1086,7 +1150,11 @@
     var need = act === 'cut' ? 2 : 1;
     if (Math.max(0, P.prog) < need) {
       try {
-        UI.float(act === 'cut' ? '这道菜还没切 —— 点一下砧板'
+        var lpN = limPrep(P.dish);
+        UI.float(act === 'lim' ? (lpN && lpN.g === 'hold' ? '壳还没撬开 —— 按住下面的板子'
+          : lpN && lpN.g === 'swipe' ? '膜还在 —— 在下面左右划'
+            : lpN && lpN.g === 'rapid' ? '玉米还没爆 —— 连点下面的板子'
+              : '螃蟹还没拆 —— 按顺序拆') : act === 'cut' ? '这道菜还没切 —— 点一下砧板'
           : act === 'egg' ? '鸡蛋还没磕开 —— 点一下砧板'
             : act === 'rinse' ? '这个得先过水 —— 点一下砧板'
               : '先把膜/壳处理了 —— 点一下砧板', '#ffd479', 0.5, 0.42);
@@ -1098,6 +1166,19 @@
     }
     var prog = Math.max(0, P.prog), hit = prog >= sp;
     var specMul, txt;
+    if (act === 'lim') {
+      var lpc = limPrep(P.dish) || { max: 4, ok: '收拾好了', ng: '毛糙' };
+      var flt = P.faults || 0;
+      var full = prog >= lpc.max;
+      specMul = full ? (flt === 0 ? 1.10 : 1.02) : 0.94;
+      txt = full ? (flt === 0 ? lpc.ok : lpc.ok + ' · 手忙脚乱') : lpc.ng;
+      var bonusL = { doneness: full ? (flt === 0 ? 14 : 8) : 3, win: specMul, txt: txt };
+      var idxL = P.idx;
+      D.prep = null;
+      D.prepBonus = bonusL;
+      try { if (global.World) World.prepFling(); } catch (e) {}
+      return startDish(idxL);
+    }
     if (act === 'cut') {
       var kn = PIECE_KNOB[prog] || PIECE_KNOB[1];
       var d = Math.abs(Math.log2(prog / sp));
@@ -1140,13 +1221,16 @@
     var P = D && D.prep;
     if (!P) return null;
     var act = P.act || 'cut';
+    var lp = limPrep(P.dish);
     return {
       dish: { id: P.dish.id, name: P.dish.name }, mat: P.mat, matName: MATS[P.mat].name,
       pool: P.pool, step: P.step, miss: P.miss, act: act,
-      prog: P.prog, spec: actSpec(act, P.dish), max: (PREP_ACT[act] || PREP_ACT.cut).max,
+      prog: P.prog, spec: actSpec(act, P.dish), max: lp ? lp.max : (PREP_ACT[act] || PREP_ACT.cut).max,
       unit: (PREP_ACT[act] || PREP_ACT.cut).label, cuts: P.cuts,
       tap: MATS[P.mat].tap || '切',
-      lastJudge: P.lastJudge
+      lastJudge: P.lastJudge,
+      limKey: lp ? P.dish.id : '', limG: lp ? lp.g : '', limSteps: lp ? (lp.steps || []) : [],
+      limCfg: lp || null, faults: P.faults || 0
     };
   }
 
@@ -2846,7 +2930,7 @@
     enterShop: enterShop, shopOf: shopOf, currentShop: currentShop, finishBuy: finishBuy, miniDone: miniDone,
     MINI: MINI, miniOf: miniOf, miniDone: miniDone, rivalRank: rivalRank,
     startDish: startDish, prepOn: prepOn, prepReady: prepReady, prepState: prepState, prepPick: prepPick,
-    prepCut: prepCut, prepFinish: prepFinish, prepCancel: prepCancel, tapDish: tapDish, MATS: MATS,
+    prepCut: prepCut, prepLimit: prepLimit, prepFinish: prepFinish, prepCancel: prepCancel, tapDish: tapDish, MATS: MATS,
     PREP_MAX: PREP_MAX_PIECES,
     setHeat: setHeat, toss: toss, stir: stir, plate: plate,
     canPlate: canPlate, judgeWin: judgeWin, washPan: washPan, addSeason: addSeason, undoSeason: undoSeason, seasonMul: seasonMul,

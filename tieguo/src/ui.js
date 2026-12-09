@@ -39,6 +39,110 @@
      彩色 emoji 贴上去会像贴了一个平台图标。 */
   var prepKey = '', prepBusy = 0;
 
+  /* 限定菜备菜：四种手势各自的手感。
+     面板就在砧板旁边，所以“在桘板上拆蟹 / 撬壳 / 撕膜”可以真的做成看得见的动作，
+     而不是再把“点一下切一刀”换个文案。 */
+  var limTouch = { t0: 0, x0: 0, moved: 0, down: 0 };
+
+  function limAct(ok, msg, col) {
+    var j = G.prepLimit(!!ok);
+    if (msg && (ok || !j)) float(msg, col || (ok ? '#8cf59a' : '#ffc07a'), 0.5, 0.44);
+    return j;
+  }
+
+  function paintLimPrep(st) {
+    var cfg = st.limCfg || {};
+    var ttl = $('pbLimTtl'), num = $('pbLimStep'), bar = $('pbLimBar'), body = $('pbLimBody');
+    if (!body) return;
+    if (ttl) ttl.textContent = cfg.ttl || '收拾';
+    if (num) num.textContent = Math.min(st.prog || 0, st.max || 1) + '/' + (st.max || 1);
+    if (bar) bar.style.width = Math.round(100 * Math.min(st.prog || 0, st.max || 1) / Math.max(1, st.max || 1)) + '%';
+    var g = st.limG || 'order';
+    var sig = st.dish.id + '|' + g + '|' + (st.prog || 0) + '|' + (st.faults || 0) + '|' + (st.max || 0);
+    if (body.getAttribute('data-sig') === sig) return;
+    body.setAttribute('data-sig', sig);
+    var html = '';
+    if (g === 'order') {
+      /* 拆蟹：部位按顺序排开，当前该拆的那块亮着，点错就是“掰坏” */
+      html = '<div class="pb-ord">';
+      (st.limSteps || []).forEach(function (s, i) {
+        var cls = i < (st.prog || 0) ? ' done' : (i === (st.prog || 0) ? ' cur' : '');
+        html += '<button type="button" class="pb-ord-i' + cls + '" data-i="' + i + '">' + s + '</button>';
+      });
+      html += '</div>';
+    } else if (g === 'hold') {
+      html = '<button type="button" class="pb-pad hold" id="pbPad" style="--hold:' + (cfg.ms || 700) + 'ms">' +
+        '<span class="pad-emoji">' + (cfg.pad || '🦪') + '</span><span class="pad-txt">按住撬开</span><i class="pad-ring"></i></button>';
+    } else if (g === 'swipe') {
+      html = '<div class="pb-pad swipe" id="pbPad">' +
+        '<span class="pad-emoji">' + (cfg.pad || '🧠') + '</span><span class="pad-txt">左右划开膜</span><i class="pad-film"></i></div>';
+    } else {
+      html = '<button type="button" class="pb-pad rapid" id="pbPad">' +
+        '<span class="pad-emoji">' + (cfg.pad || '🌽') + '</span><span class="pad-txt">连点</span></button>';
+    }
+    body.innerHTML = html;
+  }
+
+  function bindLimPrep() {
+    var body = $('pbLimBody');
+    if (!body) return;
+    /* 顺序类（拆蟹）：点对部位才进一格 */
+    body.addEventListener('pointerdown', function (e) {
+      var st = G.prepState && G.prepState();
+      if (!st || st.act !== 'lim') return;
+      var ord = e.target.closest && e.target.closest('.pb-ord-i');
+      if (ord) {
+        e.preventDefault();
+        var i = parseInt(ord.getAttribute('data-i'), 10) || 0;
+        if (i === (st.prog || 0)) {
+          limAct(true, (st.limSteps && st.limSteps[i]) || '拆下一块');
+        } else {
+          limAct(false);
+          var nxt = (st.limSteps && st.limSteps[Math.min(st.prog || 0, (st.limSteps || []).length - 1)]) || '掰钳';
+          float('顺序不对 · 先' + nxt, '#ffb0a0', 0.6, 0.44);
+        }
+        return;
+      }
+      var pad = e.target.closest && e.target.closest('.pb-pad');
+      if (!pad) return;
+      var g = st.limG;
+      if (g === 'rapid') {
+        e.preventDefault();
+        limAct(true);
+        pad.classList.remove('hit'); void pad.offsetWidth; pad.classList.add('hit');
+      } else if (g === 'hold') {
+        e.preventDefault();
+        limTouch.t0 = Date.now(); limTouch.down = 1;
+        pad.classList.add('on');
+      } else if (g === 'swipe') {
+        limTouch.x0 = e.clientX; limTouch.moved = 0; limTouch.down = 1;
+      }
+    });
+    body.addEventListener('pointermove', function (e) {
+      var st = G.prepState && G.prepState();
+      if (!st || st.act !== 'lim' || st.limG !== 'swipe' || !limTouch.down || limTouch.moved) return;
+      var dx = Math.abs(e.clientX - limTouch.x0);
+      if (dx >= ((st.limCfg && st.limCfg.px) || 46)) {
+        limTouch.moved = 1;
+        limAct(true, '撕下一片膜');
+      }
+    });
+    function releaseHold() {
+      var st = G.prepState && G.prepState();
+      var pad = $('pbPad');
+      if (pad) pad.classList.remove('on');
+      limTouch.down = 0;
+      if (!st || st.act !== 'lim' || st.limG !== 'hold') return;
+      var need = (st.limCfg && st.limCfg.ms) || 700;
+      var held = Date.now() - limTouch.t0;
+      if (held >= need * 0.92) limAct(true, '壳开了');
+      else if (held > 80) { limAct(false); float('松早了 · 壳还连着', '#ffb0a0', 0.6, 0.44); }
+    }
+    body.addEventListener('pointerup', releaseHold);
+    body.addEventListener('pointercancel', releaseHold);
+    body.addEventListener('pointerleave', function () { if (limTouch.down) releaseHold(); });
+  }
+
   function matIco(k) {
     var m = (G.MATS && G.MATS[k]) || { c1: '#dcd4c4', c2: '#a99f8e' };
     var a = m.c1, b = m.c2;
@@ -136,6 +240,25 @@
       pick.classList.add('hide');
       cut.classList.remove('hide');
       var prog = st.prog || 0, spec = st.spec || 4, max = st.max || 8, act = st.act || 'cut';
+      /* 限定菜：砧板上换成专属小赛道（拆蟹/爆玉米/撬蚟/撕膜），不再走“切几段” */
+      var limBox = $('pbLim');
+      if (limBox) limBox.classList.toggle('hide', act !== 'lim');
+      if (act === 'lim') {
+        paintLimPrep(st);
+        var okL = $('btnPrepOk');
+        if (okL) okL.textContent = prog >= spec ? '下锅 ✓' : '下锅';
+        var hintL = $('pbHint');
+        if (hintL) {
+          var gL = st.limG;
+          var nx = (st.limSteps && st.limSteps[Math.min(prog, (st.limSteps || []).length - 1)]) || '';
+          hintL.textContent = prog >= spec ? '已到位 · 下锅'
+            : gL === 'order' ? ('按顺序拆 · 下一步：' + nx)
+              : gL === 'rapid' ? '连点别停 · 停一拍火就断'
+                : gL === 'hold' ? '按住不放 · 松早了壳没开'
+                  : '左右划开 · 划够了才能撕下一片';
+        }
+        return;
+      }
       /* 进度用点表示：亮的=已做到，金圈那颗是这单的规格位（cut 是段，egg/peel 是动作几下） */
       var dots = '';
       for (var i = 0; i < max; i++) {
@@ -178,6 +301,15 @@
 
   function chopOnce() {
     var st = G.prepState && G.prepState();
+    /* 限定菜：板子上的点击不是“切一刀” —— 连点类（玉米）直接算一下，其他只给提示，
+       因为拆蟹/撬壳/撕膜靠的是顺序、按住、划开，统一成“点一下”就抹平了四种手感 */
+    if (st && st.act === 'lim') {
+      if (st.limG === 'rapid') { limAct(true); return; }
+      float(st.limG === 'hold' ? '按住下面的板子蓄力'
+        : st.limG === 'swipe' ? '在下面左右划开膜'
+          : '按顺序点下面的部位', '#ffdf9a', 0.7, 0.44);
+      return;
+    }
     var act = st && st.act || 'cut';
     var j = G.prepCut();
     /* 每一下都要能“看见结果”：切类报段数（切成 4 段 / 正合规格 4 段），
@@ -239,6 +371,7 @@
     });
     var okBtn = $('btnPrepOk');
     if (okBtn) okBtn.addEventListener('click', function () { G.prepFinish(); });
+    bindLimPrep();
     var x1 = $('prepX'), x2 = $('prepX2');
     if (x1) x1.addEventListener('click', function () { G.prepCancel(); });
     if (x2) x2.addEventListener('click', function () { G.prepCancel(); });
@@ -1756,6 +1889,8 @@
       /* 每晚重画菜架：dishPool() 看的是当天，菜是随天数解锁的 */
       if (paintShelf) paintShelf();
     }
+    /* 摆摊时也重画一次：限定菜可能在限定面板里刚解锁，回到菜架得立刻看到 */
+    if (p === 'serve' && paintShelf) paintShelf();
     if (p === 'result') refreshHud();
     refreshHud();
   }

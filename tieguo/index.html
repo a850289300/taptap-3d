@@ -907,6 +907,38 @@ body.bub-clean .pb-dots{display:none}
 .pb-btn.ok{background:var(--c-green)}
 .pb-hint{font-size:var(--t-xs);color:rgba(251,245,232,.55);max-width:230px;text-align:center;line-height:1.3}
 body.bub-clean .pb-hint{display:none}
+/* 限定菜的专属备菜小赛道（拆蟹/爆玉米/撬蚟/撕膜） */
+.pb-lim{width:214px;display:flex;flex-direction:column;gap:4px;touch-action:none;user-select:none}
+.pb-lim.hide{display:none}
+.pb-lim-head{display:flex;align-items:center;justify-content:space-between;font-size:var(--t-xs);color:rgba(251,245,232,.82);line-height:1.1}
+.pb-lim-head span{font-weight:800;color:#ffd24a}
+.pb-lim-head b{font-weight:700;font-variant-numeric:tabular-nums;color:rgba(251,245,232,.72)}
+.pb-lim-bar{height:5px;border-radius:3px;background:rgba(251,245,232,.16);overflow:hidden}
+.pb-lim-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd24a,#8ad06a);transition:width .12s linear}
+.pb-lim-body{display:flex}
+.pb-lim-body>*{flex:1 1 auto}
+.pb-ord{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.pb-ord-i{
+  font:inherit;font-size:10.5px;font-weight:700;padding:7px 4px;border-radius:9px;cursor:pointer;
+  border:1.5px solid rgba(251,245,232,.2);background:rgba(251,245,232,.06);color:rgba(251,245,232,.78);
+}
+.pb-ord-i.cur{border-color:#ffd24a;color:#ffd24a;box-shadow:0 0 0 2px rgba(255,210,74,.26);animation:pbPulse 1.15s infinite}
+.pb-ord-i.done{border-color:rgba(138,208,106,.55);color:#8ad06a;background:rgba(138,208,106,.12)}
+.pb-ord-i:active{transform:scale(.96)}
+.pb-pad{
+  position:relative;display:flex;align-items:center;justify-content:center;gap:7px;height:52px;width:100%;
+  border-radius:12px;border:1.5px solid rgba(251,245,232,.22);background:rgba(251,245,232,.07);
+  color:#f7efe0;font:inherit;font-size:11px;font-weight:800;cursor:pointer;overflow:hidden;
+}
+.pb-pad .pad-emoji{font-size:19px;line-height:1}
+.pb-pad .pad-txt{opacity:.9}
+.pb-pad.rapid:active,.pb-pad.rapid.hit{transform:scale(.97);background:rgba(255,210,74,.22)}
+.pb-pad.hold .pad-ring{position:absolute;left:0;bottom:0;height:4px;width:0;background:#ffd24a}
+.pb-pad.hold.on .pad-ring{animation:pbHold var(--hold,700ms) linear forwards}
+.pb-pad.swipe .pad-film{position:absolute;left:8%;right:8%;bottom:9px;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,transparent,rgba(255,182,140,.85),transparent)}
+@keyframes pbHold{to{width:100%}}
+@keyframes pbPulse{0%,100%{opacity:1}50%{opacity:.6}}
 /* 干净模式：备菜气泡只留食材图标 + 刀/下锅两颗键 */
 body.bub-clean .pb-head{display:none}
 body.bub-clean .pbubble{padding:6px;gap:4px}
@@ -1813,6 +1845,11 @@ body.fx-off .tut-hl::after{animation:none!important}
     <div class="pbubble hide" id="pbCut">
       <button type="button" class="pb-x" id="prepX2">×</button>
       <div class="pb-dots" id="pbDots"></div>
+      <div class="pb-lim hide" id="pbLim">
+        <div class="pb-lim-head"><span id="pbLimTtl">拆蟹</span><b id="pbLimStep">0/4</b></div>
+        <div class="pb-lim-bar"><i id="pbLimBar"></i></div>
+        <div class="pb-lim-body" id="pbLimBody"></div>
+      </div>
       <div class="pb-row">
         <button type="button" class="pb-btn ok" id="btnPrepOk">下锅</button>
       </div>
