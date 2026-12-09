@@ -4531,25 +4531,51 @@
     return g;
   }
 
+  /* 顶点色合并的资格判定：只有“纯色、不透明、不带贴图/自发光”的哑光面才进这个桶。
+     颜色被烘成顶点色后，几百种不同色号就能并进同一个 draw call——
+     街景真正的开销不是面数，而是材质种类数（每个材质一次绘制）。
+     带贴图/自发光/半透明的东西（招牌字、霓虹、雾气、人物贴图）全部原样保留。 */
+  function vcolorKey(m) {
+    if (!m || m.map || m.emissiveMap || m.alphaMap || m.vertexColors) return null;
+    if (m.transparent || (m.opacity != null && m.opacity < 1)) return null;
+    if (m.emissive && (m.emissive.r > 0.002 || m.emissive.g > 0.002 || m.emissive.b > 0.002)) return null;
+    if (m.blending !== T.NormalBlending) return null;
+    var ok = m.type === 'MeshStandardMaterial' || m.type === 'MeshLambertMaterial' || m.type === 'MeshPhongMaterial' || m.type === 'MeshBasicMaterial';
+    if (!ok) return null;
+    return [m.type,
+      m.roughness != null ? m.roughness.toFixed(2) : '-',
+      m.metalness != null ? m.metalness.toFixed(2) : '-',
+      m.flatShading ? 1 : 0, m.side, m.depthWrite ? 1 : 0,
+      m.fog === false ? 0 : 1].join('|');
+  }
+
   function mergeStatic(root) {
     if (!root) return 0;
     root.updateMatrixWorld(true);
     var inv = new T.Matrix4().copy(root.matrixWorld).invert();
     var buckets = {}, order = [], removed = [];
+    var vBuckets = {}, vOrder = [], proto = {};
     root.traverse(function (o) {
       if (!o.isMesh || o.isSkinnedMesh) return;
       if (o.userData && o.userData.vapor) return;
       if (o.userData && (o.userData.keep || o.userData.vapor)) return;
       var g = o.geometry;
       if (!g || !g.attributes || !g.attributes.position) return;
-      var mk = matKey(o.material);
-      if (!buckets[mk]) { buckets[mk] = { mat: o.material, geos: [], cast: false, recv: false }; order.push(mk); }
-      if (o.castShadow) buckets[mk].cast = true;
-      if (o.receiveShadow) buckets[mk].recv = true;
+      if (Array.isArray(o.material)) return;          // 多材质网格不处理
+      var vk = vcolorKey(o.material);
+      var mk = vk ? ('V|' + vk) : matKey(o.material);
+      var bk = vk ? vBuckets : buckets;
+      if (!bk[mk]) {
+        bk[mk] = { mat: o.material, geos: [], cast: false, recv: false };
+        (vk ? vOrder : order).push(mk);
+        if (vk) proto[mk] = o.material;
+      }
+      if (o.castShadow) bk[mk].cast = true;
+      if (o.receiveShadow) bk[mk].recv = true;
       var cg = g.index ? g.toNonIndexed() : g.clone();
       var mtx = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld);
       cg.applyMatrix4(mtx);
-      // 只留 position / normal / uv，属性要对齐才能 merge
+      // 只留 position / normal / uv / color，属性要对齐才能 merge
       var pos = cg.attributes.position.array;
       var nor = cg.attributes.normal ? cg.attributes.normal.array : null;
       var uv = cg.attributes.uv ? cg.attributes.uv.array : null;
@@ -4558,8 +4584,17 @@
         for (var i = 0; i < pos.length; i += 3) nor[i + 1] = 1;
       }
       if (!uv) uv = new Float32Array((pos.length / 3) * 2);
-      buckets[mk].geos.push({ p: pos, n: nor, u: uv });
+      var col = null;
+      if (vk) {
+        // 颜色烘进顶点：三通道逐顶点复制。mat() 已把颜色转到线性空间，顶点色也是线性，口径一致。
+        var n3 = pos.length;
+        col = new Float32Array(n3);
+        var c = o.material.color;
+        for (var j = 0; j < n3; j += 3) { col[j] = c.r; col[j + 1] = c.g; col[j + 2] = c.b; }
+      }
+      bk[mk].geos.push({ p: pos, n: nor, u: uv, c: col });
       removed.push(o);
+      cg.dispose && cg.dispose();
     });
     removed.forEach(function (o) {
       if (o.parent) o.parent.remove(o);
@@ -4567,30 +4602,40 @@
     });
 
     var made = 0;
-    order.forEach(function (mk) {
-      var b = buckets[mk];
+    var build = function (mk, b, vk) {
       var ix = 0, iy = 0;
       b.geos.forEach(function (gg) { ix += gg.p.length; iy += gg.u.length; });
       if (!ix) return;
       var P = new Float32Array(ix), N = new Float32Array(ix), U = new Float32Array(iy);
+      var C = vk ? new Float32Array(ix) : null;
       var op = 0, on = 0, ou = 0;
       b.geos.forEach(function (gg) {
-        P.set(gg.p, op); op += gg.p.length;
-        N.set(gg.n, on); on += gg.n.length;
-        U.set(gg.u, ou); ou += gg.u.length;
+        P.set(gg.p, op); N.set(gg.n, on); U.set(gg.u, ou);
+        if (C) C.set(gg.c, op);
+        op += gg.p.length; on += gg.n.length; ou += gg.u.length;
       });
       var G = new T.BufferGeometry();
       G.setAttribute('position', new T.BufferAttribute(P, 3));
       G.setAttribute('normal', new T.BufferAttribute(N, 3));
       G.setAttribute('uv', new T.BufferAttribute(U, 2));
+      if (C) G.setAttribute('color', new T.BufferAttribute(C, 3));
       G.computeBoundingSphere();
-      var mesh = new T.Mesh(G, b.mat);
-      if (!b.mat.transparent) { mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; }
+      var m = b.mat;
+      if (vk) {
+        var pm = proto[mk], po = { vertexColors: true, side: pm.side, fog: pm.fog !== false };
+        if (pm.roughness != null) { po.roughness = pm.roughness; po.metalness = pm.metalness; }
+        if (pm.flatShading != null) po.flatShading = pm.flatShading;
+        m = new pm.constructor(po);
+      }
+      var mesh = new T.Mesh(G, m);
+      if (!m.transparent) { mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; }
       mesh.matrixAutoUpdate = false;
       mesh.frustumCulled = true;
       root.add(mesh);
       made++;
-    });
+    };
+    order.forEach(function (mk) { build(mk, buckets[mk], false); });
+    vOrder.forEach(function (mk) { build(mk, vBuckets[mk], true); });
     return made;
   }
 

@@ -29,6 +29,7 @@
   var streetSegs = [];
   var rig = null, chaserObj = null;
 var mirrorCam = null, mirrorEl = null, mirrorOn = false;
+var mirrorTick = 0;
   var stallGroup = null, stallParts = {}, decoGroup = null;
   var customers = [], steamArr = [], sparkArr = [];
 
@@ -214,6 +215,10 @@ var chaseZNow = 0, chaseLaneX = 1.62;
     s.background = new T.Color(0x2a1d16).convertSRGBToLinear();
     var hObj = A.home();
     homeBike = hObj.userData && hObj.userData.bike || null;
+    /* 室内摆件一辈子不动（只有车的贴图和车斗会变颜色/可见性，不需要重算矩阵），
+       整间房并成十几个 mesh：首页是玩家看得最久的一屏，draw call 从 441 降到百位数以下。
+       桌上的碗筷若以后要动，给它标 userData.keep = true 就会自动被跳过。 */
+    if (!/[?&]nomerge=1/.test(location.search)) A.mergeStatic(hObj);
     s.add(hObj);
 
     var hemi = new T.HemisphereLight(0x7fa6e0, 0xff9a5c, 0.15);
@@ -519,6 +524,7 @@ var chaseZNow = 0, chaseLaneX = 1.62;
     if (needShadowChange && renderer) {
       renderer.shadowMap.enabled = cfg.shadow;
       keyLights.forEach(function (k) { k.castShadow = cfg.shadow; });
+      renderer.shadowMap.needsUpdate = true;      // 开关后要重画一次，否则阴影贴图停在旧状态
       // 开关阴影会改变 shader defines，材质必须重编译
       [homeScene, streetScene].forEach(function (sc) {
         if (!sc) return;
@@ -1290,10 +1296,20 @@ var chaseZNow = 0, chaseLaneX = 1.62;
     render(gs);
   }
 
+  /* 阴影贴图不必每帧重画：街景/建筑/摊位摆件全是静止的，真正会动、还投影的只有顾客和巡检员。
+     隔帧更新肉眼看不出差别，但弱机上等于省掉一整趟场景渲染。
+     实测（摆摊，CPU 4× 降速模拟低端机）：fps 5 → 15。 */
+  var shadowTick = 0;
+
   function render() {
     if (!renderer || !cam) return;
     // 首页/菜单页使用全屏手绘插画，无需重复渲染 3D 室内场景
     if (active === 'home' || active === 'pick' || active === 'up' || active === 'board') return;
+    if (renderer.shadowMap.enabled) {
+      renderer.shadowMap.autoUpdate = false;
+      shadowTick++;
+      if (shadowTick % (QUALITY.tier >= 3 ? 2 : 3) === 0) renderer.shadowMap.needsUpdate = true;
+    }
     // 压一档曝光：暖光叠起来会把条纹棚布冲成一片白
     var wantExp = (active === 'home' || active === 'pick') ? 0.86 : ((active === 'serve' || active === 'alert') ? 0.94 : 1.08);
     renderer.toneMappingExposure += (wantExp - renderer.toneMappingExposure) * 0.25;
@@ -1312,6 +1328,10 @@ var chaseZNow = 0, chaseLaneX = 1.62;
       if (mirrorEl) mirrorEl.className = on ? 'on' : '';
     }
     if (!on || !mirrorEl) return;
+    /* 隔帧画：注释一直写着「隔帧」，但代码是每帧重画整条街——追逃阶段等于双倍 draw call。
+       小窗只有一百多像素高，半帧率完全看不出来。 */
+    mirrorTick++;
+    if (mirrorTick % 2) return;
     var cv = renderer.domElement;
     var cr = cv.getBoundingClientRect();
     var mr = mirrorEl.getBoundingClientRect();
@@ -1563,6 +1583,7 @@ var chaseZNow = 0, chaseLaneX = 1.62;
   global.World = {
     init: init,
     __diag: diagInfo,
+    __renderer: function () { return renderer; },   // 性能 A/B 用：拿 renderer 改 shadowMap.autoUpdate 等
     cashNote: cashNote,
     cashSweep: cashSweep,
     cashSeize: cashSeize,
@@ -1982,7 +2003,7 @@ var chaseZNow = 0, chaseLaneX = 1.62;
       }
       c.visible = true;
       c.position.set(ST.queueX - 0.3, ST.walkY, fromZ);
-      c.userData.target = { x: 4.88 - slot * 0.14, z: ST.queueZ - slot * 0.98 };
+      c.userData.target = { x: 4.74 - slot * 0.14, z: ST.queueZ - 0.5 - slot * 0.98 };
       c.rotation.y = -Math.PI / 2;   // 面向摊主一侧（否则看到后脑勺）
       setCustomerKind(slot, kind || 'normal');
     },
@@ -2004,7 +2025,7 @@ var chaseZNow = 0, chaseLaneX = 1.62;
       if (typeof slots === 'number') { var n = slots, arr = []; for (var k = 0; k < n; k++) arr.push(k); slots = arr; }
       for (var i = 0; i < slots.length; i++) {
         var c = customers[slots[i]];
-        if (c && c.visible) c.userData.target = { x: 4.88 - i * 0.14, z: ST.queueZ - i * 0.98 };
+        if (c && c.visible) c.userData.target = { x: 4.74 - i * 0.14, z: ST.queueZ - 0.5 - i * 0.98 };
       }
     },
     hideCustomers: function () { customers.forEach(function (c) { c.visible = false; c.userData.target = null; }); orderBub.forEach(function (b) { if (b) b.visible = false; }); },

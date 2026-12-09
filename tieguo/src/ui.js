@@ -1435,6 +1435,7 @@
     tutClear();
     var n = $('tutTip');
     if (n) n.classList.add('hide');
+    document.body.classList.remove('tut-tip-on');
     if (global.Game && global.Game.tutDone) global.Game.tutDone();
   }
   function stepSel(st, D) {
@@ -1466,6 +1467,7 @@
     // 教程气泡会盖在升级弹窗上（看起来像坏了），还顺手保持 tut-lock
     if (st.scr && tutScreen() && st.scr.indexOf(tutScreen()) < 0) {
       n.classList.add('hide');
+      document.body.classList.remove('tut-tip-on');
       // 关键：这一步不在当前屏幕上时，必须把上一步留下的聚光洞/高亮一起收掉。
       // 不收拾就会出现“气泡已经不在这屏了，但框还钉在上一个屏幕的位置”（用户手机上看到的高亮乱指）。
       if (tutHL) { tutHL.classList.remove('tut-hl'); tutHL = null; }
@@ -1475,6 +1477,10 @@
       return;
     }
     n.classList.remove('hide');
+    /* 气泡显示期间把「动效 / 声音」两个小工具钮藏起来：
+       它是 fixed 右上角，气泡贴在顶部时正好互相压住（首页第一屏最明显）。
+       两个钮都不是玩法必需，教程结束自动回来。 */
+    document.body.classList.add('tut-tip-on');
     // ride/chase 时气泡默认贴在底部“按住加速”上方，正好盖住车头和前路：这几步挪到顶上
     n.classList.toggle('top', !!st.place);
     if (tutHL) tutHL.classList.remove('tut-hl');

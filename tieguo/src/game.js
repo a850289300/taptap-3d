@@ -2231,6 +2231,38 @@
   var frameErrOnce = false;
   /* 手机上没控制台：主循环里任何一帧抛异常，以前就是「3D 全空、HUD 还在动」这种隐形黑屏，
      玩家只能报「什么都看不到」。这里把第一份堆栈直接打到屏幕上的红色条里，便于截图定位。 */
+  /* ---- 真机诊断面板（?fps=1）----
+     测试期要的不是“在我这台电脑上多少帧”，而是玩家手机上多少帧。
+     带这个参数打开就左上角挂一行小字：帧率 / 最差帧 / 画质档 / 渲染分辨率 / draw call。
+     默认不显示，不加参数时完全不存在，不影响任何逻辑。 */
+  var diagEl = null, diagOn = false, diagAcc = 0, diagFrames = 0, diagWorst = 0;
+  function diagTick(dt) {
+    if (!diagOn) return;
+    diagAcc += dt; diagFrames++;
+    if (dt * 1000 > diagWorst) diagWorst = dt * 1000;
+    if (diagAcc < 0.5) return;
+    var fps = Math.round(diagFrames / diagAcc);
+    var q = global.World && World.quality ? World.quality() : {};
+    var st = global.World && World.stats ? World.stats() : {};
+    diagEl.textContent = fps + 'fps · 最差 ' + Math.round(diagWorst) + 'ms · '
+      + (q.name || '?') + ' · dpr ' + (q.dpr || 0).toFixed(2)
+      + ' · ' + (st.calls || 0) + ' call / ' + Math.round((st.tris || 0) / 1000) + 'k 面';
+    diagAcc = 0; diagFrames = 0; diagWorst = 0;
+  }
+  function diagInit() {
+    try {
+      if (!/[?&](fps|diag)=1/.test(location.search)) return;
+    } catch (e) { return; }
+    diagOn = true;
+    diagEl = document.createElement('div');
+    diagEl.id = 'diagHud';
+    diagEl.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9999;pointer-events:none;'
+      + 'font:600 12px/1.4 system-ui,sans-serif;color:#ffe9c9;background:rgba(20,12,6,.72);'
+      + 'padding:4px 8px;border-radius:8px;text-shadow:0 1px 2px #000';
+    diagEl.textContent = 'measuring…';
+    document.body.appendChild(diagEl);
+  }
+
   function frameSafe(dt) {
     try { frame(dt); } catch (e) {
       if (!frameErrOnce) {
@@ -2248,6 +2280,7 @@
     lastT = ts;
     if (!(raw > 0)) return;
     var dt = Math.min(0.1, raw);       // 切后台/卡顿后的巨型 dt 仍然是上限，不追
+    diagTick(dt);
     if (dt <= SUB) { frameSafe(dt); return; }
     S.playSec = (S.playSec || 0) + dt;   // 云存档的游玩时长以前恒为 0（只写出没累加）
     var n = Math.min(3, Math.ceil(dt / SUB));
@@ -2661,6 +2694,7 @@
       try { UI.notice('进度回退：现在是第 ' + (S.day || 1) + ' 天，你最高到过第 ' + rolledBack + ' 天（本机存储被清理过）', '#ffb37e', 9000); } catch (e) {}
     }
     lastT = 0;
+    diagInit();
     raf = requestAnimationFrame(loop);
     var ld = document.getElementById('loading');
     if (ld) { ld.classList.add('gone'); setTimeout(function () { ld.style.display = 'none'; }, 500); }

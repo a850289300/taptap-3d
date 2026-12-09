@@ -6,13 +6,13 @@
  *   1 到账 / 2 元 / 3..12 零..九 / 13 十 / 14 百 / 15 千 / 16 万
  *   17 开张 / 18 好嘞 / 19 出锅 / 20 收摊 / 21 吆喝
  *
- * 用法：node tools/bake-boss.js
+ * 用法：node tools/bake-boss.js（VOICE_SRC=slim 读压缩版素材）
  */
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const SRC = path.join(ROOT, 'tieguo', 'assets', 'voice', 'boss');
+const SRC = path.join(ROOT, 'tieguo', process.env.VOICE_SRC === 'slim' ? 'assets/voice-slim/boss' : 'assets/voice/boss');
 const OUT = path.join(ROOT, 'tieguo', 'src', 'boss-voice.js');
 
 const KEYS = [

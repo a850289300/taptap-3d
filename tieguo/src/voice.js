@@ -160,6 +160,23 @@
     return out;
   }
 
+  // G.711 µ-law 查表：8bit → float32（voice-data / money-voice 用，体积是 16bit PCM 的一半）
+  var ULAW = null;
+  function ulawTable() {
+    if (ULAW) return ULAW;
+    var t = new Float32Array(256);
+    for (var i = 0; i < 256; i++) {
+      var u = ~i & 0xff;
+      var sign = u & 0x80;
+      var exp = (u >> 4) & 0x07;
+      var man = u & 0x0f;
+      var mag = (((man << 3) + 0x84) << exp) - 0x84;
+      t[i] = (sign ? -mag : mag) / 32768;
+    }
+    ULAW = t;
+    return t;
+  }
+
   // 取（并缓存）某个片段的 AudioBuffer
   function buf(key) {
     if (V.bufs[key]) return V.bufs[key];
@@ -168,15 +185,21 @@
     var c = ac();
     if (!c) return null;
     var bytes = b64ToBytes(d.b64);
-    var len = bytes.length >> 1;
+    var ulaw = d.c === 'ulaw';
+    var len = ulaw ? bytes.length : (bytes.length >> 1);
     var ab = c.createBuffer(1, len, d.r || 8000);
     var ch = ab.getChannelData(0);
+    if (ulaw) {
+      var tb = ulawTable();
+      for (var j = 0; j < len; j++) ch[j] = tb[bytes[j]];
+    } else {
     // 小端 int16 → float32
     for (var i = 0; i < len; i++) {
       var lo = bytes[i * 2], hi = bytes[i * 2 + 1];
       var v = (hi << 8) | lo;
       if (v >= 0x8000) v -= 0x10000;
       ch[i] = v / 32768;
+    }
     }
     V.bufs[key] = ab;
     return ab;

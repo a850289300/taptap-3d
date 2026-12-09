@@ -8,7 +8,8 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const DIR = path.join(ROOT, 'tieguo/assets/voice');
+// VOICE_SRC=slim 时读 tools/slim-voice.js 的压缩产物（24kbps opus），否则读原始 96kbps 素材
+const DIR = path.join(ROOT, 'tieguo', process.env.VOICE_SRC === 'slim' ? 'assets/voice-slim' : 'assets/voice');
 const OUT = path.join(ROOT, 'tieguo/src/voice-role.js');
 const KEYS = ['hello', 'rice', 'coldnoodle', 'noodle', 'chowmein', 'stinky', 'bean', 'hotsour',
   'squid', 'tofu', 'chicken', 'scallop', 'beef', 'chili0', 'chili1', 'chili2',
@@ -30,7 +31,7 @@ ROLES.forEach(function (role) {
   });
 });
 
-const js = '/** 顾客语音（四套真人音色）。生成：node tools/mk-rolevoice.js */\n' +
+const js = '/** 顾客语音（四套真人音色）。生成：VOICE_SRC=slim node tools/mk-rolevoice.js */\n' +
   'window.VOICE_ROLE = ' + JSON.stringify(out) + ';\n';
 fs.writeFileSync(OUT, js, 'utf8');
 console.log('voice-role.js:', (Buffer.byteLength(js) / 1048576).toFixed(2) + 'MB', '|', count, '条 |', (bytes / 1048576).toFixed(2) + 'MB ogg');

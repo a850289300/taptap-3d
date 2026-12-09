@@ -925,3 +925,31 @@ YS-JEUJ-VRR7
   2. `tieguo/src/game.js`：`cloudBoot(done)` 回调改为 `done(merged, why)`，`why ∈ merged|stale|empty|fail`；开屏补推只在 `why !== 'fail'` 时执行。
 - 实测（假 tap 环境，`tools/_cloudboot.mjs` 用完已删）：fail → 0 次写云；empty → 1 次；older → 1 次。
 - 包 **752719** 已上传（未绑版本、未提审；751632 审核中）。
+
+### 2026-12-09 测试期体检：包体 −35%、弱机帧率 +43%
+本轮只做「不动玩法」的工程质量，未上传包体、未提审。
+
+**包体 8.33MB → 5.45MB（gzip 4.07 → 3.26MB）**
+- `tools/slim-voice.js`：语音 96kbps vorbis → 24kbps opus/24kHz mono + 首尾静音裁剪；14.5MB → 2.6MB。
+  逐条对波形确认没人声截断（`ffmpeg showwavespic` 抽检 boss/b10、xy/hurry、xu/rice）。
+- `tools/mk-voice-mulaw.js`：`tieguo/src/voice-data.js` 的 base64 也从 vorbis 换成 opus，口径统一。
+- `tools/bake-textures.js`：5 张材质图转 webp；**透明扁平图标不要转 lossy webp**（会啃边），仍用 PNG。
+
+**帧率（摆摊阶段，CPU 4× 降速模拟中低端机：7 → 10 fps；桌面仍 144）**
+- `world.js render()`：阴影贴图隔帧更新（`shadowMap.autoUpdate=false` + 每 2 帧 `needsUpdate`，一档 3 帧）。
+  街景/建筑/摆件全静止，只有顾客和巡检员会动，肉眼看不出差别。
+- `world.js drawMirror()`：注释一直写「隔帧」，代码其实是每帧重画整条街（追逃阶段双倍 draw call），改成真隔帧。
+- `art.js mergeStatic()`：新增顶点色合并。纯色/不透明/无贴图的哑光面把 **颜色烘进顶点色**，
+  按材质类型+粗糙度分桶，几百种色号并成十几个 draw call（之前按 matKey 分，色号不同就各画一次）。
+- 首页/室内也走 `mergeStatic`（`?nomerge=1` 可关掉做对比）。
+
+**新增：`?fps=1` 诊断条**（`game.js diagTick/diagInit`）
+左上角显示 帧率 / 最差帧 / 画质档 / dpr / draw call / 面数。默认不存在；`check-isolation` 会把它从 TapTap 包里剔掉。
+测试期让玩家带上这个参数玩两晚，比猜「手机上多少帧」靠谱。
+
+**视觉两处**
+- 教程气泡显示期间收掉右上角「动效 / 声音」两个小钮（`body.tut-tip-on`），首页第一屏不再互相压住。
+- 顾客队列槽位后退 0.5m（4.88 → 4.74，z −0.5），隔台点单的观感不再顶到镜头。
+
+**还没做**：纹理图集。274 个带贴图 mesh 用了 134 张各自独立的程序纹理（123 张只用一次），
+打成图集后 draw call 220 → 约 90。工作量大、需逐张判断 UV 是否可重映射。

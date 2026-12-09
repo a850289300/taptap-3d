@@ -1013,6 +1013,8 @@ body.bub-clean #custBubs{display:none}
   background:rgba(28,20,16,.62);color:#d8cdb8;font:inherit;font-size:10px;font-weight:700;
   cursor:pointer;opacity:.7}
 body.fx-off .fx-btn{border-color:rgba(255,255,255,.18);color:#b9b0a4}
+/* 教程气泡在顶部时与右上角两个小工具钮打架：气泡显示期间直接收掉（教程结束自动回来） */
+body.tut-tip-on .fx-btn,body.tut-tip-on .snd-btn{display:none!important}
 /* 零可选动效：抖动/脉冲/呼吸全部停掉，静态线索（数字、颜色、描边）保留 */
 body.fx-off #gl.shake{animation:none!important}
 body.fx-off .tour-btn{animation:none!important}
