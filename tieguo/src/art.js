@@ -3022,14 +3022,15 @@
     }
     function cornKernelTex() {
       var o = cv(128, 128), x = o.x;
-      x.fillStyle = '#d9a92f'; x.fillRect(0, 0, 128, 128);
-      for (var ry = 0; ry < 8; ry++) {
-        for (var rx = 0; rx < 8; rx++) {      // 一排排玉米粒
-          var cx = rx * 16 + (ry % 2 ? 8 : 0), cy = ry * 16 + 8;
-          var g2 = x.createRadialGradient(cx - 3, cy - 4, 1, cx, cy, 9);
-          g2.addColorStop(0, '#ffe89a'); g2.addColorStop(0.7, '#f2c13c'); g2.addColorStop(1, '#b98a22');
+      x.fillStyle = '#c98f22'; x.fillRect(0, 0, 128, 128);
+      for (var ry = 0; ry < 10; ry++) {
+        for (var rx = 0; rx < 10; rx++) {      // 一排排玉米粒：金黄为主，缝里压暗
+          var cx = rx * 13 + (ry % 2 ? 6.5 : 0), cy = ry * 13 + 6.5;
+          var g2 = x.createRadialGradient(cx - 2.5, cy - 3, 1, cx, cy, 7.4);
+          g2.addColorStop(0, '#f7d269'); g2.addColorStop(0.55, '#f8c62f');
+          g2.addColorStop(0.88, '#d99a1c'); g2.addColorStop(1, '#8f6412');
           x.fillStyle = g2;
-          x.beginPath(); x.ellipse(cx, cy, 7.2, 6.4, 0, 0, 6.283); x.fill();
+          x.beginPath(); x.ellipse(cx, cy, 6.1, 5.4, 0, 0, 6.283); x.fill();
         }
       }
       return tex(o.c, 1, 1);
@@ -3206,27 +3207,30 @@
     prepCorn.scale.setScalar(1.62);
     var cornBody = new T.Group();
     cornBody.rotation.y = 0.16;
-    var cornCob = cyl(0.026, 0.024, 0.104, 16, mat({ map: cornKernelTex(), roughness: 0.55 }), 0, 0.026, 0);
+    var cornCob = cyl(0.026, 0.024, 0.104, 16, mat({ map: cornKernelTex(), roughness: 0.72 }), 0, 0.026, 0);
     cornCob.rotation.z = Math.PI / 2;
     cornBody.add(cornCob);
-    var cornHuskM = mat({ color: 0x93b06a, roughness: 0.66 });
-    var cornH1 = box(0.100, 0.004, 0.030, cornHuskM, 0, 0.016, 0.030); cornH1.rotation.x = 0.22;
-    var cornH2 = box(0.100, 0.004, 0.030, cornHuskM, 0, 0.016, -0.030); cornH2.rotation.x = -0.22;
-    cornBody.add(cornH1); cornBody.add(cornH2);
+    var cornHusks = [];
+    /* 不带包叶：剥好的玉米棒直接摆在板上，金黄米粒才看得清。
+       （试过三片薄板 / 圆柱弧面 / 球冠包叶，在砧板特写下都会变成一块绿色平板竖在棒子旁边。） */
     prepCorn.add(cornBody);
-    var cornKernelM = mat({ color: 0xf3cd4c, roughness: 0.38 });
-    var cornPopM = mat({ color: 0xfcf7e8, roughness: 0.78 });
+    var cornKernelM = mat({ color: 0xf8cd33, roughness: 0.34 });
+    /* 米花仍是玉米变的：金黄色带一点焦边，不能是纯白爆米花——
+       用户就是要“玉米粒是黄的”。深色那朵当阴影瓣，让花看起来有体积。 */
+    var cornPopM = mat({ color: 0xf7c62f, roughness: 0.58 });
+    var cornPopDarkM = mat({ color: 0xd99b1a, roughness: 0.62 });
     var cornKernels = [], cornPops = [];
     for (var ki2 = 0; ki2 < 8; ki2++) {
-      var ckx = -0.042 + (ki2 % 4) * 0.028, ckz = ki2 < 4 ? -0.010 : 0.014;
+      var ckx = -0.042 + (ki2 % 4) * 0.028, ckz = ki2 < 4 ? -0.011 : 0.011;
       var ckn = new T.Mesh(new T.SphereGeometry(0.010, 7, 6), cornKernelM);
-      ckn.scale.set(1, 0.7, 1); ckn.position.set(ckx, 0.046, ckz);
+      ckn.scale.set(1, 0.78, 1); ckn.position.set(ckx, 0.0505, ckz);
+      ckn.castShadow = true;
       cornBody.add(ckn); cornKernels.push(ckn);
-      /* 米花：几瓣白胀的小球攒一朵，才像爆开的米粒，不是白球 */
+      /* 米花：几瓣金黄小球攒一朵，中间一瓣提亮，像被炭火烤胀的玉米粒 */
       var cpp = new T.Group();
       var lobe = [[0, 0.001, 0, 0.0118], [0.0080, 0.0040, 0.0028, 0.0086], [-0.0076, 0.0030, -0.0034, 0.0082], [0.0006, 0.0082, -0.0018, 0.0074], [-0.0016, -0.0022, 0.0066, 0.0072]];
       for (var lpi = 0; lpi < lobe.length; lpi++) {
-        var lpm = new T.Mesh(new T.SphereGeometry(lobe[lpi][3], 7, 6), cornPopM);
+        var lpm = new T.Mesh(new T.SphereGeometry(lobe[lpi][3], 7, 6), lpi === 2 ? cornPopDarkM : cornPopM);
         lpm.position.set(lobe[lpi][0], lobe[lpi][1], lobe[lpi][2]);
         lpm.scale.set(1, 0.88, 1);
         lpm.castShadow = true;
@@ -3235,7 +3239,7 @@
       cpp.scale.setScalar(0.001); cpp.visible = false;
       cornBody.add(cpp); cornPops.push(cpp);
     }
-    prepCorn.userData = { body: cornBody, husk: [cornH1, cornH2], kernels: cornKernels, pops: cornPops };
+    prepCorn.userData = { body: cornBody, husk: [], husks: cornHusks, kernels: cornKernels, pops: cornPops };
     prepCorn.visible = false;
     prepGroup.add(prepCorn);
 

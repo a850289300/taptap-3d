@@ -135,7 +135,13 @@ var mirrorTick = 0;
       u.roe.visible = P >= 3 && P < 4;
       u.meat.visible = P >= 4;
     } else if (mat === 'corn') {
-      u.husk[0].visible = u.husk[1].visible = P < 2;
+      /* 包叶不藏：玉米还是带皮的，爆开的是米粒。随进度往外翻一点，像被炭火烤得翘开。 */
+      var peel = Math.min(1, P / 3) * 0.42;
+      for (var hk2 = 0; hk2 < u.husks.length; hk2++) {
+        var ho = u.husks[hk2];
+        ho.visible = true;
+        if (ho.userData.baseY !== undefined) ho.rotation.y = ho.userData.baseY + peel * (ho.userData.baseY < 0 ? -1 : 1);
+      }
       var n = Math.min(u.kernels.length, P);
       for (var i = 0; i < u.kernels.length; i++) {
         u.kernels[i].visible = i >= n;

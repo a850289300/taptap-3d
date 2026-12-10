@@ -1105,3 +1105,11 @@ v1 是「每晚一道、只卖当晚」（`S.limDay`/`S.limOpen`），一天没�
 **验证**：`.run/probe-shot4.mjs` 出 S1–S6（`.run/shots-theme/`），四道菜的特写都确认：
 蟹钳挪到板上、壳开露黄、米花两排、蚝肉带蒜末、脑膜贴板；`probe-limprep.mjs` 四道流程 0 失误跑通；
 `node tools/regress.mjs` 0 console 错误；`build.js` / `build-233.js` / `check-isolation.mjs` 全过。
+
+**补拍 · 玉米细节**（用户：「玉米粒应该黄色的」）
+- 米花从奶白改成金黄（`cornPopM 0xf7c62f` + 深色瓣 `0xd99b1a`），棒子上的米粒 `0xf8cd33`、
+  贴图底色压暗到 `#c98f22`、高光收敛到 `#f7d269`，整根棒子通体金黄而不是白黄相间。
+- 棒子上的米粒抬到 `y=0.0505` 露出表面（原来 `0.046` 埋在壳里只剩一条边）。
+- 包叶全部去掉：三片薄板 / 圆柱弧面 / 球冠三种做法在砧板特写下都会变成一块绿色平板插在棒子旁边，
+  剥好的玉米直接摆板上反而最干净（`prepCorn.userData.husks = []`，world.js 里的翻叶逻辑保留但空转）。
+- 截图 `.run/shots-theme/C1-corn.png`（`.run/probe-corn.mjs`，单菜快速验证：解锁→点玉米→连点 8 次）。
