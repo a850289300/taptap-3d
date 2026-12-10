@@ -3004,18 +3004,39 @@
        生蚝有壳有肉；脑花外面包着一层膜。进度 = 把东西一块块拆掉/爆开/撬开/撕掉。 */
     function crabShellTex() {
       var o = cv(128, 128), x = o.x, i;
-      x.fillStyle = '#9c2a19'; x.fillRect(0, 0, 128, 128);
-      for (i = 0; i < 90; i++) {              // 壳面小凹坑 + 蒸红的深浅
-        x.globalAlpha = 0.10 + Math.random() * 0.22;
-        x.fillStyle = Math.random() > 0.5 ? '#6f1c10' : '#bf5636';
+      x.fillStyle = '#8d2317'; x.fillRect(0, 0, 128, 128);
+      for (i = 0; i < 110; i++) {             // 壳面小凹坑 + 蒸红的深浅
+        x.globalAlpha = 0.12 + Math.random() * 0.26;
+        x.fillStyle = Math.random() > 0.5 ? '#5c150c' : '#b94429';
         x.beginPath();
         x.ellipse(Math.random() * 128, Math.random() * 128, 1.6 + Math.random() * 5, 1.2 + Math.random() * 4, Math.random() * 3, 0, 6.283);
         x.fill();
       }
-      for (i = 0; i < 6; i++) {               // 背甲上的沟
-        x.globalAlpha = 0.16; x.strokeStyle = '#7a2114';
-        x.lineWidth = 1.4 + Math.random() * 2;
-        x.beginPath(); x.moveTo(0, 20 + i * 18); x.lineTo(128, 26 + i * 18); x.stroke();
+      for (i = 0; i < 7; i++) {               // 背甲上的沟
+        x.globalAlpha = 0.20; x.strokeStyle = '#6a190f';
+        x.lineWidth = 1.4 + Math.random() * 2.2;
+        x.beginPath(); x.moveTo(0, 18 + i * 16); x.lineTo(128, 24 + i * 16); x.stroke();
+      }
+      for (i = 0; i < 26; i++) {              // 湿壳的反光点：贴图里自带，不靠镜面光吹白
+        x.globalAlpha = 0.10 + Math.random() * 0.14;
+        x.fillStyle = '#ffc9a8';
+        x.beginPath(); x.arc(Math.random() * 128, Math.random() * 128, 0.7 + Math.random() * 1.5, 0, 6.283); x.fill();
+      }
+      x.globalAlpha = 1;
+      return tex(o.c, 1, 1);
+    }
+    /* 蟹黄：橙底 + 淡黄脂粒 + 深色络；切开是一块一块的，不是一颗光滑橙球 */
+    function crabRoeTex() {
+      var o = cv(64, 64), x = o.x, i;
+      x.fillStyle = '#ee8d1c'; x.fillRect(0, 0, 64, 64);
+      for (i = 0; i < 90; i++) {
+        x.globalAlpha = 0.16 + Math.random() * 0.30;
+        x.fillStyle = Math.random() > 0.45 ? '#ffd582' : '#c96a10';
+        x.beginPath(); x.arc(Math.random() * 64, Math.random() * 64, 0.9 + Math.random() * 2.6, 0, 6.283); x.fill();
+      }
+      for (i = 0; i < 8; i++) {
+        x.globalAlpha = 0.18; x.strokeStyle = '#a8540a'; x.lineWidth = 1.2;
+        x.beginPath(); x.moveTo(Math.random() * 64, 0); x.lineTo(Math.random() * 64, 64); x.stroke();
       }
       x.globalAlpha = 1;
       return tex(o.c, 1, 1);
@@ -3037,16 +3058,25 @@
     }
     function oysterShellTex() {
       var o = cv(128, 128), x = o.x, i, a;
-      x.fillStyle = '#8f8272'; x.fillRect(0, 0, 128, 128);
-      for (i = 0; i < 16; i++) {              // 层层叠叠的壳褶
-        a = -1.3 + i * 0.17;
-        x.strokeStyle = i % 2 ? 'rgba(60,52,42,0.42)' : 'rgba(214,200,180,0.40)';
+      x.fillStyle = '#7b7062'; x.fillRect(0, 0, 128, 128);
+      for (i = 0; i < 18; i++) {              // 层层叠叠的壳褶
+        a = -1.3 + i * 0.15;
+        x.strokeStyle = i % 2 ? 'rgba(46,38,30,0.50)' : 'rgba(206,190,166,0.44)';
         x.lineWidth = 2 + Math.random() * 4;
-        x.beginPath(); x.moveTo(64, 122); x.lineTo(64 + Math.sin(a) * 76, 122 - Math.cos(a) * 76); x.stroke();
+        x.beginPath(); x.moveTo(64, 124); x.lineTo(64 + Math.sin(a) * 78, 124 - Math.cos(a) * 78); x.stroke();
       }
-      for (i = 0; i < 50; i++) {
-        x.fillStyle = 'rgba(40,34,28,0.26)';
+      for (i = 0; i < 7; i++) {               // 生长纹：绕壳缘的同心弧，免得像一块白瓷
+        x.globalAlpha = 0.16; x.strokeStyle = '#4a3f33'; x.lineWidth = 1.2;
+        x.beginPath(); x.arc(64, 122, 26 + i * 13, Math.PI * 1.08, Math.PI * 1.92); x.stroke();
+      }
+      x.globalAlpha = 1;
+      for (i = 0; i < 70; i++) {
+        x.fillStyle = 'rgba(38,32,26,0.28)';
         x.beginPath(); x.arc(Math.random() * 128, Math.random() * 128, 0.8 + Math.random() * 2.4, 0, 6.283); x.fill();
+      }
+      for (i = 0; i < 22; i++) {              // 壳表小坑
+        x.fillStyle = 'rgba(232,220,200,0.16)';
+        x.beginPath(); x.arc(Math.random() * 128, Math.random() * 128, 1.6 + Math.random() * 3, 0, 6.283); x.fill();
       }
       return tex(o.c, 1, 1);
     }
@@ -3077,10 +3107,11 @@
     prepCrab.position.set(0, prepBT / 2, -0.040);
     prepCrab.scale.setScalar(1.55);
     /* 壳色压深：贴图本身偏浅，乘一层深红才像煮熟的大闸蟹 */
-    var crabShellM = mat({ map: crabShellTex(), color: 0xa8381f, roughness: 0.44, metalness: 0.04 });
+    var crabTex = crabShellTex();
+    var crabShellM = mat({ map: crabTex, color: 0x9d3219, roughness: 0.62, metalness: 0.02 });
     var crabDarkM = mat({ color: 0x8f2a18, roughness: 0.50 });
     var crabBellyM = mat({ color: 0xefd9bf, roughness: 0.52 });
-    var crabRoeM = mat({ color: 0xf6a12c, roughness: 0.34, metalness: 0.05, emissive: 0x3a1d00, emissiveIntensity: 0.6 });
+    var crabRoeM = mat({ map: crabRoeTex(), roughness: 0.42, metalness: 0.02 });
     var crabMeatM = mat({ color: 0xfbf3e4, roughness: 0.42 });
     var crabWhole = new T.Group();
     /* 两点之间架一根（T.Cylinder 本地轴是 Y）：腿和钳臂都用它，
@@ -3135,16 +3166,22 @@
     /* 一对大钳：臂从壳侧伸到前方，掌节贴板，两指向前张开 */
     function crabClaw(sx) {
       var gcl = new T.Group();
-      crabBone(gcl, sx * 0.030, 0.016, 0.016, sx * 0.058, 0.016, 0.050, 0.0125, 0.0095, crabShellM, 7);
-      var palm = new T.Mesh(new T.SphereGeometry(0.0175, 12, 9), crabShellM);
-      palm.scale.set(1.30, 0.62, 1.05);
-      palm.position.set(sx * 0.066, 0.014, 0.064);
-      palm.rotation.y = -sx * 0.42;
+      /* 钳子往侧前方伸、指头朝外：之前指头朝着镜头，俯视直接被透视压成一个红球，
+         看起来不像“钳”。改成朝斜外侧，剪影上才能看出 V 形夹口。 */
+      crabBone(gcl, sx * 0.030, 0.016, 0.016, sx * 0.070, 0.015, 0.050, 0.0128, 0.0092, crabShellM, 7);
+      var palm = new T.Mesh(new T.SphereGeometry(0.0180, 12, 9), crabShellM);
+      palm.scale.set(1.26, 0.60, 1.02);
+      palm.position.set(sx * 0.086, 0.013, 0.066);
+      palm.rotation.y = -sx * 0.80;
       palm.castShadow = true;
       gcl.add(palm);
-      /* 固定指（上）与可动指（下）：向前张开成 V 形，中间留 1cm 夹口 */
-      crabBone(gcl, sx * 0.062, 0.020, 0.074, sx * 0.040, 0.030, 0.112, 0.0070, 0.0014, crabDarkM, 5);
-      crabBone(gcl, sx * 0.060, 0.010, 0.074, sx * 0.042, 0.004, 0.110, 0.0062, 0.0012, crabDarkM, 5);
+      /* 掌指关节：一道深色细缝，把“掌”和“指”分开 */
+      var seam = box(0.0045, 0.0090, 0.0150, crabDarkM, sx * 0.098, 0.014, 0.070);
+      seam.rotation.y = -sx * 0.80;
+      gcl.add(seam);
+      /* 固定指（上）与可动指（下）：向外张开成 V 形，中间留夹口 */
+      crabBone(gcl, sx * 0.100, 0.020, 0.072, sx * 0.126, 0.030, 0.062, 0.0074, 0.0016, crabDarkM, 5);
+      crabBone(gcl, sx * 0.100, 0.009, 0.076, sx * 0.124, 0.002, 0.086, 0.0066, 0.0014, crabDarkM, 5);
       return gcl;
     }
     var crabClawL = crabClaw(-1), crabClawR = crabClaw(1);
@@ -3176,22 +3213,17 @@
     /* 卸下的钳：平躺在板上，钳口朝玩家（+z），关节朝壳心。
        手指要分开留缝，不然俯视会糊成一块。 */
     function crabClawOff(sx) {
+      /* 直接克隆壳上那只真钳子：几何/材质共享，不增加显存也不增加 draw call，
+         形状和壳上的钳子完全一致（手搭的方块钳在俯视下总像一堆红砖）。 */
+      var src = sx < 0 ? crabClawL : crabClawR;
+      var inner = src.clone(true);
+      /* 钳子原本挂在“壳心”坐标系里，先挪回自己的中心，再整体摆到板面上 */
+      inner.position.set(-sx * 0.080, -0.013, -0.052);
+      inner.rotation.y = -sx * 0.45;
       var g = new T.Group();
-      g.position.set(sx * 0.104, 0.004, 0.060);
-      g.rotation.set(0, -sx * 0.30, 0);
-      var arm = cyl(0.010, 0.009, 0.044, 8, crabShellM, -sx * 0.028, 0.010, -0.006);
-      arm.rotation.z = Math.PI / 2 * sx; arm.rotation.x = 0.10;
-      g.add(arm);
-      var palm = box(0.042, 0.014, 0.026, crabShellM, 0, 0.009, 0.006);
-      palm.rotation.y = sx * 0.10;
-      g.add(palm);
-      var f1 = box(0.032, 0.007, 0.012, crabDarkM, sx * 0.006, 0.013, 0.026);
-      f1.rotation.y = -sx * 0.16;
-      var f2 = box(0.030, 0.006, 0.011, crabDarkM, -sx * 0.006, 0.004, 0.027);
-      f2.rotation.y = -sx * 0.06;
-      var ft = new T.Mesh(new T.ConeGeometry(0.0050, 0.011, 4), crabDarkM);
-      ft.position.set(sx * 0.010, 0.012, 0.038); ft.rotation.x = 1.45;
-      g.add(f1); g.add(f2); g.add(ft);
+      g.add(inner);
+      g.position.set(sx * 0.112, 0.003, 0.062);
+      g.rotation.y = sx * 0.22;
       g.visible = false;
       return g;
     }
@@ -3247,20 +3279,23 @@
     var prepOys = new T.Group();
     prepOys.position.set(0, prepBT / 2, 0.016);
     prepOys.scale.setScalar(1.62);
-    var oyShellM = mat({ map: oysterShellTex(), roughness: 0.50 });
-    var oyInnerM = mat({ color: 0xf6eee0, roughness: 0.44 });
+    var oyTex = oysterShellTex();
+    var oyShellM = mat({ map: oyTex, bumpMap: oyTex, bumpScale: 0.010, color: 0x9a8d78, roughness: 0.70 });
+    var oyInnerM = mat({ color: 0xe4d5ba, roughness: 0.52 });
     var oyFleshM = mat({ color: 0xe9d4b6, roughness: 0.55 });
     var oyGarlicM = mat({ color: 0xf7f2e0, roughness: 0.82 });
     var oyScallM = mat({ color: 0x6fa24a, roughness: 0.68 });
     var oyList = [];
     for (var oi = 0; oi < 3; oi++) {
       var og = new T.Group();
-      og.position.set((oi - 1) * 0.062, 0, oi === 1 ? -0.016 : 0.008);
+      og.position.set((oi - 1) * 0.066, 0, oi === 1 ? -0.016 : 0.008);
       og.rotation.y = (oi - 1) * 0.30;
-      og.add(cyl(0.030, 0.025, 0.012, 16, oyShellM, 0, 0.006, 0));
-      og.add(cyl(0.026, 0.022, 0.003, 16, oyInnerM, 0, 0.013, 0));
-      var oyFlesh = new T.Mesh(new T.SphereGeometry(0.017, 12, 8), oyFleshM);
-      oyFlesh.scale.set(1.05, 0.55, 1); oyFlesh.position.set(0, 0.015, 0.004); oyFlesh.visible = false;
+      /* 三只蚝不能长得一样：拉一点扁、各自宽窄不同，才像真壳 */
+      og.scale.set(oi === 1 ? 0.96 : 1.03, 1, oi === 2 ? 0.90 : 0.96);
+      og.add(cyl(0.034, 0.028, 0.010, 16, oyShellM, 0, 0.005, 0));
+      og.add(cyl(0.029, 0.024, 0.003, 16, oyInnerM, 0, 0.011, 0));
+      var oyFlesh = new T.Mesh(new T.SphereGeometry(0.019, 12, 8), oyFleshM);
+      oyFlesh.scale.set(1.05, 0.48, 0.94); oyFlesh.position.set(0, 0.013, 0.004); oyFlesh.visible = false;
       og.add(oyFlesh);
       /* 蒜蓉 + 葱花：不给这两样，掲开的壳里就只是一颗肉球，看着不像“蒜蓉生蚝” */
       for (var gi = 0; gi < 7; gi++) {
@@ -3276,8 +3311,8 @@
         oyFlesh.add(scc);
       }
       var oyTop = new T.Group();
-      oyTop.add(cyl(0.030, 0.027, 0.008, 16, oyShellM, 0, 0.004, 0));
-      oyTop.position.set(0, 0.016, -0.006);
+      oyTop.add(cyl(0.034, 0.030, 0.007, 16, oyShellM, 0, 0.0035, 0));
+      oyTop.position.set(0, 0.013, -0.006);
       og.add(oyTop);
       prepOys.add(og);
       oyList.push({ g: og, top: oyTop, flesh: oyFlesh });

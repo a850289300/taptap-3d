@@ -939,7 +939,13 @@
     tofu: { name: '嫩豆腐', c1: '#f2ead6', c2: '#d3c8ab', tap: ['切块'] },
     chicken: { name: '鸡腿肉', c1: '#e0a068', c2: '#b97742', tap: ['切丁'] },
     scallop: { name: '扇贝', c1: '#f2e6cf', c2: '#d0bda0', tap: ['开壳'] },
-    beef: { name: '牛柳', c1: '#b4553f', c2: '#8a3527', tap: ['切条'] }
+    beef: { name: '牛柳', c1: '#b4553f', c2: '#8a3527', tap: ['切条'] },
+    /* 限定菜的主料（必须在这里列上，否则 prepStart 会直接回 false ——
+       解锁了却点不动，是“看得出坏了”的那种 bug） */
+    crab: { name: '大闸蟹', c1: '#c8402a', c2: '#8f2a18', tap: ['拆件'] },
+    corn: { name: '带穗玉米', c1: '#e6c15a', c2: '#b8932a', tap: ['爆米'] },
+    oyster: { name: '生蚝', c1: '#cfc3a6', c2: '#8f8371', tap: ['撬壳'] },
+    brain: { name: '猪脑花', c1: '#f2d7cf', c2: '#c9a59c', tap: ['撕膜'] }
   };
   var PREP_SLOTS = 6;          /* 食材盘格子数 */
   /* 备菜 v2：切菜不考时机，刀落下去就切开——一刀两半、再一刀四段、再一刀八段，八段封顶。
@@ -1134,6 +1140,7 @@
     }
     P.prog++; P.cuts++;
     P.lastJudge = P.prog >= cfg.max ? 'spec' : 'near';
+    try { if (global.World && World.prepSetCount) World.prepSetCount(P.prog); } catch (e) {}
     try { SFX.sfx(cfg.sfx || 'chop'); } catch (e) {}
     try { haptic(8); } catch (e) {}
     return P.lastJudge;
