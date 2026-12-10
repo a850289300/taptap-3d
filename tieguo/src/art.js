@@ -3217,14 +3217,22 @@
          形状和壳上的钳子完全一致（手搭的方块钳在俯视下总像一堆红砖）。 */
       var src = sx < 0 ? crabClawL : crabClawR;
       var inner = src.clone(true);
-      /* 钳子原本挂在“壳心”坐标系里，先挪回自己的中心，再整体摆到板面上 */
-      inner.position.set(-sx * 0.080, -0.013, -0.052);
-      inner.rotation.y = -sx * 0.45;
+      /* 先抹平自身的变换再量包围盒——克隆体还带着蟹壳的缩放/旋转，直接量会得到世界坐标，
+         减出来就飞到板子外面了（已踩过）。抹平后量到的是纯局部尺寸，轴心才准。 */
+      inner.position.set(0, 0, 0);
+      inner.rotation.set(0, 0, 0);
+      inner.scale.set(1, 1, 1);
+      inner.updateMatrixWorld(true);
+      var ibb = new T.Box3().setFromObject(inner);
+      var ic = ibb.getCenter(new T.Vector3());
+      inner.position.set(-ic.x, -ic.y, -ic.z);
       var g = new T.Group();
       g.add(inner);
-      g.position.set(sx * 0.098, 0.003, 0.034);
-      g.rotation.y = sx * 0.55;
-      g.scale.setScalar(0.84);
+      /* 注意：offL/offR 挂在 prepCrab 下，坐标会被它的 1.55 倍缩放再放大一遍，
+         所以要按板面尺寸 ÷1.55 来写（之前是 0.124，实际落到 0.19 = 板边）。 */
+      g.position.set(sx > 0 ? 0.108 : -0.105, 0.002, 0.078);
+      g.rotation.y = -sx * 1.45;
+      g.scale.setScalar(0.72);
       g.visible = false;
       return g;
     }
