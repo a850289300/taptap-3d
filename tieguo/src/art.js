@@ -3222,8 +3222,9 @@
       inner.rotation.y = -sx * 0.45;
       var g = new T.Group();
       g.add(inner);
-      g.position.set(sx * 0.112, 0.003, 0.062);
-      g.rotation.y = sx * 0.22;
+      g.position.set(sx * 0.098, 0.003, 0.034);
+      g.rotation.y = sx * 0.55;
+      g.scale.setScalar(0.84);
       g.visible = false;
       return g;
     }
@@ -3322,23 +3323,36 @@
     prepGroup.add(prepOys);
 
     /* —— 麻辣脑花：一盘脑花包着一层膜，刷开一道就揭下一片 —— */
+    /* 脑沟：直接拿球面顶点做位移，不新增 mesh（比堆一堆圆环便宜，也不会穿帮） */
+    function brainGeo(r, ws, hs, amp) {
+      var g2 = new T.SphereGeometry(r, ws, hs);
+      var pa = g2.attributes.position;
+      for (var i = 0; i < pa.count; i++) {
+        var px = pa.getX(i), py = pa.getY(i), pz = pa.getZ(i);
+        var n = 1 + amp * Math.sin(px / r * 8.0) * Math.cos(pz / r * 7.0) + amp * 0.5 * Math.sin(py / r * 11.0);
+        pa.setXYZ(i, px * n, py * n, pz * n);
+      }
+      pa.needsUpdate = true;
+      g2.computeVertexNormals();
+      return g2;
+    }
     var prepBrain = new T.Group();
     prepBrain.position.set(0, prepBT / 2, -0.02);
     prepBrain.scale.setScalar(1.55);
-    var brainCore = new T.Mesh(new T.SphereGeometry(0.046, 16, 12), mat({ map: brainTex(), color: 0xd8a194, roughness: 0.58, metalness: 0.02 }));
+    var brainCore = new T.Mesh(brainGeo(0.046, 22, 16, 0.085), mat({ map: brainTex(), color: 0xf3bcae, roughness: 0.50, metalness: 0.02 }));
     brainCore.scale.set(1.06, 0.62, 0.86); brainCore.position.y = 0.030; brainCore.castShadow = true;
     prepBrain.add(brainCore);
-    var brainVeinM = mat({ color: 0xc98b84, roughness: 0.62 });
-    for (var vi2 = 0; vi2 < 3; vi2++) {
-      var bvt = new T.Mesh(new T.TorusGeometry(0.026 - vi2 * 0.006, 0.0022, 5, 18, Math.PI * 1.2), brainVeinM);
-      bvt.rotation.set(Math.PI / 2, 0, 0.4 + vi2 * 0.8);
-      bvt.position.set((vi2 - 1) * 0.008, 0.050, (vi2 - 1) * 0.006);
+    var brainVeinM = mat({ color: 0xc0776e, roughness: 0.64 });
+    for (var vi2 = 0; vi2 < 2; vi2++) {
+      var bvt = new T.Mesh(new T.TorusGeometry(0.026 - vi2 * 0.008, 0.0018, 4, 16, Math.PI * 1.1), brainVeinM);
+      bvt.rotation.set(Math.PI / 2, 0, 0.4 + vi2 * 0.9);
+      bvt.position.set((vi2 - 0.5) * 0.012, 0.048, (vi2 - 0.5) * 0.008);
       bvt.scale.set(1, 1, 0.6);
       prepBrain.add(bvt);
     }
-    var memM = mat({ color: 0xdcc9c4, roughness: 0.62, transparent: true, opacity: 0.46, depthWrite: false, side: T.DoubleSide });
-    var memSkin = new T.Mesh(new T.SphereGeometry(0.049, 14, 10), memM);
-    memSkin.scale.set(1.06, 0.64, 0.88); memSkin.position.y = 0.030;
+    var memM = mat({ color: 0xe8d5cf, roughness: 0.58, transparent: true, opacity: 0.20, depthWrite: false, side: T.DoubleSide });
+    var memSkin = new T.Mesh(brainGeo(0.049, 18, 13, 0.085), memM);
+    memSkin.scale.set(1.07, 0.64, 0.88); memSkin.position.y = 0.030;
     prepBrain.add(memSkin);
     var brainStrips = [];
     for (var si2 = 0; si2 < 3; si2++) {
