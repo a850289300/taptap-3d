@@ -209,14 +209,49 @@
   function prepAnchor() {
     var el = $('prepBub');
     if (!el) return;
-    /* 限定菜是“砧板特写”机位：板占画面中上部，面板固定在下方，按住/划动都够得着，
-       也不会把正在拆的蟹盖住。 */
+    var vh = global.innerHeight || 600;
     var st0 = (G.prepState && G.prepState()) || null;
-    if (st0 && st0.act === 'lim') { el.style.left = '50%'; el.style.top = '74%'; return; }
-    var p = (global.World && World.prepScreen) ? World.prepScreen() : null;
-    if (!p) { el.style.left = '50%'; el.style.top = '62%'; return; }
-    el.style.left = Math.max(20, Math.min(80, p.x * 100)) + '%';
-    el.style.top = Math.max(30, Math.min(88, p.y * 100)) + '%';
+    var isLim = !!(st0 && st0.act === 'lim');
+    var h = el.offsetHeight || 0;
+    /* 短屏（横屏手机 390~430px）：固定贴左侧空白台面。之前按 74% 靠底，
+       186px 高的气泡会直接把“下锅”切出屏幕（844×390 实测溢出 95px）。 */
+    var side = vh < 470;
+    if (el.classList.contains('side') !== side) el.classList.toggle('side', side);
+    var scale = 1;
+    if (h > 0 && h > vh - 16) scale = Math.max(0.58, (vh - 16) / h);
+    var drawH = h * scale;
+    var topPx;
+    if (isLim) {
+      topPx = side ? Math.max(8, (vh - drawH) / 2 - 10) : vh * 0.74;
+    } else {
+      var p = (global.World && World.prepScreen) ? World.prepScreen() : null;
+      if (!p) { topPx = vh * 0.62; }
+      else {
+        if (!side) el.style.left = Math.max(20, Math.min(80, p.x * 100)) + '%';
+        topPx = vh * Math.max(0.30, Math.min(0.88, p.y));
+      }
+    }
+    if (side) { el.style.left = 'auto'; el.style.right = '12px'; }
+    else { el.style.left = isLim ? '50%' : el.style.left; el.style.right = 'auto'; }
+    /* 无论哪种锚点，都不允许超出屏幕（下锅按钮必须在可点区域）
+       注意：top 是相对定位父层的（不是视口），所以要先把“想要的视口位置”
+       换算成父层坐标，否则短屏上会整体偏移、把按钮顶到屏幕外。 */
+    var want = Math.max(8, Math.min(topPx, vh - drawH - 8));
+    /* 也别压住底部菜架（大屏上 74% 会正好盖住） */
+    var shEl = $('shelf');
+    if (shEl) {
+      var shTop = shEl.getBoundingClientRect().top;
+      if (shTop > 40) want = Math.min(want, shTop - drawH - 8);
+    }
+    want = Math.max(8, want);
+    var par = el.offsetParent;
+    var pTop = par ? par.getBoundingClientRect().top : 0;
+    var pH = par ? par.clientHeight : vh;
+    var rel = Math.max(0, Math.min(want - pTop, Math.max(0, pH - drawH)));
+    el.style.top = Math.round(rel) + 'px';
+    el.style.transformOrigin = '50% 0';
+    el.style.transform = (side ? 'translate(0,0)' : 'translate(-50%,0)') +
+      (scale < 1 ? ' scale(' + scale.toFixed(3) + ')' : '');
   }
 
   function paintPrep(st) {
@@ -305,9 +340,11 @@
           if (prepKey) { el.classList.add('hide'); prepKey = ''; }
         } else {
           el.classList.remove('hide');
-          prepAnchor();
           var k = st.dish.id + '|' + st.step + '|' + st.act + '|' + st.prog + '|' + st.miss + '|' + (st.faults || 0);
           if (k !== prepKey) { paintPrep(st); prepKey = k; }
+          /* 先画再定位：气泡高度会随步骤变（挑料/拆蟹/撬蚝不一样高），
+             先定位会拿着上一帧的高度算，短屏上就把“下锅”顶出屏幕。 */
+          prepAnchor();
         }
       }
     } catch (e) { prepErr = e && e.message || String(e); }
@@ -3573,7 +3610,10 @@
       var bd = $('pbLimBody'); if (bd) bd.setAttribute('data-sig', '');
       var pb = $('pbPad'); if (pb) pb.removeAttribute('data-sig');
       var s2 = G.prepState && G.prepState();
+      var el = $('prepBub');
+      if (s2 && el) el.classList.remove('hide');
       if (s2) paintPrep(s2);
+      if (s2) prepAnchor();
       return { key: prepKey, err: prepErr };
     },
     __tut: function () {

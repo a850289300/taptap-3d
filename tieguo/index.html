@@ -858,6 +858,9 @@ body.fx-off #danger.warn{animation:none;opacity:.85;box-shadow:inset 0 0 0 3px r
   transition:left .12s linear,top .12s linear;
 }
 #prepBub.hide{display:none}
+/* 横屏手机只有 390px 高：气泡靠底会把下锅按钮切出屏幕，改贴右侧空白台面
+   （左边是火候拉杆、下边是菜架，只有右侧是空的） */
+#prepBub.side{left:auto;right:12px;transform:translate(0,10px)}
 .pbubble{
   pointer-events:auto;position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;
   padding:7px 9px 8px;border-radius:14px;
