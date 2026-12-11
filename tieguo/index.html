@@ -1637,15 +1637,19 @@ body.fx-off .tut-hl::after{animation:none!important}
 
 <div id="scPick" class="screen hide">
   <div class="scrim"></div>
-  <div class="sheet">
-    <h2>今晚去哪摆？</h2>
-    <div class="cap">体力 <b id="pickStam">100</b> · 手上 ¥<b id="pickMoney">0</b> · 巡查风声 <b id="pickWind">一般</b></div>
-    <div class="pick-ev" id="pickEvent"></div>
-    <div class="pick-ev theme" id="pickTheme"></div>
+  <div class="sheet pk-sheet">
+    <div class="pk-head">
+      <h2>今晚去哪摆？</h2>
+      <div class="cap">体力 <b id="pickStam">100</b> · 手上 ¥<b id="pickMoney">0</b> · 巡查风声 <b id="pickWind">一般</b></div>
+    </div>
+    <div class="pk-info">
+      <div class="pick-ev" id="pickEvent"></div>
+      <div class="pick-ev theme" id="pickTheme"></div>
+    </div>
     <div class="pick-goal" id="pickGoal"></div>
     <div id="pickCards" class="cards"></div>
-    <div style="display:flex;gap:8px;margin-top:10px">
-      <button class="btn ghost" id="pickBack" style="flex:1">回屋</button>
+    <div class="pk-foot">
+      <button class="btn ghost" id="pickBack">回屋</button>
     </div>
   </div>
 </div>
@@ -1879,40 +1883,53 @@ body.fx-off .tut-hl::after{animation:none!important}
 </div>
 
 <div id="scResult" class="screen hide">
-  <div class="res-box">
-    <div class="res-title" id="resTitle">收摊</div>
-    <div class="res-big" id="resBig">¥0</div>
-    <div class="res-col2">
-      <div class="res-rivals hide" id="resRivals"></div>
+  <div class="rr-box">
+    <div class="rr-top">
+      <div class="rr-hero">
+        <div class="rr-title" id="resTitle">收摊</div>
+        <div class="rr-big" id="resBig">¥0</div>
+      </div>
+      <div class="rr-cmp hide" id="resCompare"></div>
     </div>
-    <div class="res-rows">
-      <div class="res-city-tip hide" id="resCity"></div>
-      <div class="res-city-tip hide" id="resPrepTip"></div>
-      <div class="res-grp-ttl" id="ttlResult">① 今晚结果</div>
-      <div class="res-row" id="rowGain"><span>今晚流水</span><span id="resGain">¥0</span></div>
-      <div class="res-row loss" id="rowFine"><span>巡检没收</span><span id="resFine">-¥0</span></div>
-      <div class="res-row loss" id="rowRent"><span>场地费 / 房租</span><span id="resRent">-¥0</span></div>
-      <div class="res-row win"><span>带回</span><span id="resCarry">¥0</span></div>
+    <div class="rr-cols">
+      <section class="rr-col">
+        <div class="rr-ttl" id="ttlResult">① 今晚结果</div>
+        <div class="res-city-tip hide" id="resCity"></div>
+        <div class="res-city-tip hide" id="resPrepTip"></div>
+        <div class="rr-rows">
+          <div class="rr-row" id="rowGain"><span>今晚流水</span><b id="resGain">¥0</b></div>
+          <div class="rr-row loss" id="rowFine"><span>巡检没收</span><b id="resFine">¥0</b></div>
+          <div class="rr-row loss" id="rowRent"><span>场地费 / 房租</span><b id="resRent">¥0</b></div>
+          <div class="rr-row sum" id="rowCarry"><span>带回</span><b id="resCarry">¥0</b></div>
+        </div>
+      </section>
+      <section class="rr-col">
+        <div class="rr-ttl">② 擂台</div>
+        <div class="res-rivals" id="resRivals"></div>
+      </section>
+      <section class="rr-col">
+        <div class="rr-ttl" id="ttlDetail">③ 明细</div>
+        <div class="rr-stats">
+          <div><b id="resServed">0</b><span>出餐</span></div>
+          <div><b id="resPerfect">0</b><span>神级</span></div>
+          <div><b id="resCombo">×0</b><span>最高连击</span></div>
+          <div><b id="resRep">60</b><span>口碑</span></div>
+        </div>
+      </section>
     </div>
-    <div class="res-grp-ttl" id="ttlDetail">③ 明细</div>
-    <div class="res-stats">
-      <div><b id="resServed">0</b><span>出餐</span></div>
-      <div><b id="resPerfect">0</b><span>神级</span></div>
-      <div><b id="resCombo">×0</b><span>最高连击</span></div>
-      <div><b id="resRep">60</b><span>口碑</span></div>
+    <div class="rr-mid">
+      <div class="res-goal" id="resGoal"></div>
+      <div class="res-ach" id="resAch"></div>
     </div>
-    <div class="res-strip">
-      <div class="res-goal" id="resGoal">🎯 今日目标</div>
-      <div class="res-compare hide" id="resCompare"></div>
+    <div class="rr-acts" id="resActs">
+      <button class="btn" id="btnAd" style="display:none">📺 看广告 · 今晚带回翻倍</button>
+      <button class="btn" id="btnAdBoost" style="display:none">📺 明晚客流 +15%</button>
+      <button class="btn" id="btnAdFine" style="display:none">📺 赎回一半没收</button>
     </div>
-    <div class="res-ach" id="resAch"></div>
-    <button class="btn ad-btn" id="btnAd" style="display:none">📺 看广告 · 今晚带回翻倍</button>
-    <div class="ad-row">
-      <button class="btn ad-mini" id="btnAdBoost" style="display:none">📺 明晚客流 +15%</button>
-      <button class="btn ad-mini" id="btnAdFine" style="display:none">📺 赎回一半没收</button>
+    <div class="rr-foot">
+      <button class="btn ghost" id="btnRank">🏆 排行榜</button>
+      <button class="btn primary" id="btnNext">回屋睡一觉</button>
     </div>
-    <button class="btn ghost rank-btn" id="btnRank" style="width:100%">🏆 排行榜</button>
-    <button class="btn primary" id="btnNext" style="width:100%">回屋睡一觉</button>
   </div>
 </div>
 
@@ -3125,6 +3142,165 @@ body.verb-flip-mode #btnToss{display:none!important}
 
   /* 备菜时把底部菜架收掉：砧板特写下它只会挡住「下锅」按钮 */
   #prepBub:not(.hide) ~ .serve-dock{opacity:0;pointer-events:none}
+</style>
+
+<style id="rr-layout">
+/* ==========================================================================
+   选地点 / 收摊 两块弹层的版式重排
+   旧版问题是“一堆横向通栏 + 三列各自高度不一”，必须 scrolling 才看得完；
+   这里改成：标题与状态同一行、信息卡并排、三列等高卡片、按钮分层。
+   ========================================================================== */
+
+/* ---------------- 今晚去哪摆 ---------------- */
+#scPick .pk-sheet{
+  width:min(760px,94vw);max-height:calc(100vh - 14px);
+  padding:12px 16px 10px;display:flex;flex-direction:column;gap:8px;overflow:hidden;
+}
+#scPick .pk-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#scPick .pk-head h2{font-size:19px}
+#scPick .pk-head .cap{margin-left:auto;font-size:12px;white-space:nowrap}
+/* 事件 / 主题周 并排：旧版三个通栏叠起来就吃掉半屏 */
+#scPick .pk-info{display:flex;flex-wrap:wrap;gap:8px}
+#scPick .pk-info>.pick-ev{flex:1 1 260px;min-width:0}
+#scPick .pick-ev.on{
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px;align-items:start;
+  padding:7px 10px;border-radius:10px;font-size:12px;line-height:1.4;
+}
+#scPick .pick-ev .pe-ic{font-size:15px;line-height:1.2}
+#scPick .pick-ev .th-left{font-size:10.5px}
+#scPick .pick-goal{
+  padding:6px 10px;border-radius:10px;font-size:12px;line-height:1.35;text-align:center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#scPick #pickCards{gap:10px}
+#scPick .card{padding:10px 11px 9px;gap:7px}
+/* 图标和名字同一行：旧版图标独占 28px 一行，三张卡白白多占 30px */
+#scPick .c-head{display:flex;align-items:center;gap:8px;min-width:0}
+#scPick .c-ic{width:26px;height:26px;flex:0 0 auto}
+#scPick .c-ic .ic,#scPick .c-ic .ic svg{width:16px;height:16px}
+#scPick .c-main{gap:0}
+#scPick .c-name{font-size:15px;gap:5px;line-height:1.25;min-width:0}
+#scPick .c-meta{gap:0;font-size:12px}
+#scPick .c-meta span{padding:4px 0;gap:8px;white-space:nowrap}
+#scPick .c-go{padding:7px 0;font-size:13px;font-weight:800;letter-spacing:.5px}
+#scPick .pk-foot{display:flex;margin-top:2px}
+#scPick .pk-foot .btn{flex:1;height:34px;font-size:13px}
+
+/* ---------------- 收摊结算 ---------------- */
+#scResult{justify-content:center;align-items:center;
+  padding:calc(4px + var(--safe-t)) 10px calc(4px + var(--safe-b))}
+#scResult .rr-box{
+  width:min(880px,96vw);max-height:calc(100vh - 10px);
+  display:flex;flex-direction:column;gap:8px;
+  padding:12px 16px 10px;border-radius:14px;
+  background:rgba(251,245,232,.97);border:var(--bd-strong);box-shadow:var(--sh);
+  color:var(--c-ink);overflow:hidden;
+}
+/* 框内每一行都不允许被压缩：矮屏上 flex 默认会收缩，把内容挤出边框 */
+#scResult .rr-box>*{flex:0 0 auto}
+/* 标题 + 大字在左，涨跌对比在右：对比不再是漂在中间的一小块 */
+#scResult .rr-top{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+#scResult .rr-hero{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
+#scResult .rr-title{font-size:12px;font-weight:700;color:var(--c-ink-2);letter-spacing:1px;white-space:nowrap}
+#scResult .rr-big{font-size:34px;line-height:1.22;height:auto!important;font-weight:900;
+  font-variant-numeric:tabular-nums;margin:0!important;overflow:visible}
+#scResult .rr-cmp{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:0;
+  border:0!important;background:none!important;padding:0!important;box-shadow:none!important}
+#scResult .rr-cmp.hide{display:none}
+#scResult .rr-cmp .cmp-line{display:flex!important;align-items:baseline;gap:10px;margin:0!important;
+  font-size:12px;color:var(--c-ink-2);white-space:nowrap;background:none;border:0;padding:0}
+#scResult .rr-cmp .cmp-line span{display:inline-flex;align-items:baseline;gap:3px}
+#scResult .rr-cmp .cmp-line b{color:var(--c-ink);font-weight:800}
+#scResult .rr-cmp .cmp-line em{font-style:normal;font-weight:800;margin:0;padding:0;background:none;border:0}
+#scResult .rr-cmp em.up{color:#1f7a4c}
+#scResult .rr-cmp em.dn{color:#c0392b}
+#scResult .rr-cmp em.near{color:#b4700c}
+#scResult .rr-cmp .cmp-line.next{font-size:11.5px;white-space:nowrap}
+#scResult .rr-cmp .cmp-line.next b{color:var(--c-ink)}
+#scResult .rr-cmp .cmp-line.next .dot{margin:0 5px;opacity:.5}
+#scResult .rr-cmp .cmp-line.rec{font-size:12.5px;font-weight:800;color:#8a4a06;
+  padding:2px 9px;border-radius:8px;background:linear-gradient(90deg,#ffe9a8,#ffd06a)}
+/* 三列等高：① 账目 / ② 擂台 / ③ 明细 同一张卡片语言 */
+#scResult .rr-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-height:0;flex:0 0 auto;align-items:stretch}
+#scResult .rr-col{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:0;overflow:hidden;
+  padding:9px 11px;border-radius:12px;
+  background:rgba(36,26,19,.045);border:1px solid rgba(36,26,19,.09)}
+#scResult .rr-ttl{font-size:11px;font-weight:800;color:var(--c-ink-2);letter-spacing:.6px;flex:0 0 auto}
+/* 旧版为了去掉游荡的标题设了 display:none，现在③列是真栏目，标题要回来 */
+#scResult #ttlDetail{display:block}
+#scResult .rr-col .res-city-tip{flex:0 0 auto}
+#scResult .rr-rows{display:flex;flex-direction:column;gap:1px;min-height:0;flex:0 0 auto}
+#scResult .rr-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+  font-size:13px;line-height:1.45;padding:3px 0;border-top:1px solid rgba(36,26,19,.08)}
+#scResult .rr-row:first-child{border-top:0}
+#scResult .rr-row span{color:var(--c-ink-2);white-space:nowrap}
+#scResult .rr-row b{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+#scResult .rr-row.loss b{color:var(--c-red)}
+#scResult .rr-row.zero b{color:var(--c-ink-2);opacity:.5}
+#scResult .rr-row.sum{border-top:1.5px solid rgba(36,26,19,.16);margin-top:1px;padding-top:5px}
+#scResult .rr-row.sum b{color:var(--c-green);font-size:15px}
+#scResult .res-city-tip{margin:0 0 3px!important;padding:4px 8px!important;border-radius:8px;
+  font-size:11.5px!important;line-height:1.35!important;max-height:none!important;height:auto!important;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scResult #resRivals{padding:0;margin:0;background:none;border:0;display:block}
+#scResult #resRivals.hide{display:none}
+#scResult .rv-ttl{font-size:11px;font-weight:800;color:#8a5a24;margin:0 0 3px}
+#scResult .rv-row{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;line-height:1.55;color:#4a3320}
+#scResult .rv-row.me{color:#1f7a4c;font-weight:900}
+#scResult .rv-row b{font-variant-numeric:tabular-nums}
+#scResult .rr-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;flex:1 1 auto;align-content:stretch}
+#scResult .rr-stats>div{padding:7px 4px;border-radius:10px;text-align:center;min-width:0;
+  background:rgba(255,255,255,.62);border:1px solid rgba(36,26,19,.07);
+  display:flex;flex-direction:column;justify-content:center}
+#scResult .rr-stats b{display:block;font-size:16px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums}
+#scResult .rr-stats span{font-size:11px;color:var(--c-ink-2);white-space:nowrap}
+/* 目标 + 成就同一条横带 */
+#scResult .rr-mid{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#scResult .rr-mid .res-goal{margin:0!important;padding:5px 10px!important;border-radius:999px!important;
+  font-size:12px!important;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scResult .rr-mid .res-ach{display:flex;flex-wrap:wrap;gap:5px;margin:0;justify-content:flex-start}
+#scResult .rr-mid .res-ach span{font-size:11.5px;padding:2px 8px}
+/* 按钮分层：广告一行（等宽），底部主/次一行 */
+#scResult .rr-acts{display:flex;gap:8px}
+#scResult .rr-acts .btn{flex:1 1 0;height:34px;font-size:12.5px;font-weight:700;
+  background:var(--c-paper-2);border:var(--bd-strong);color:var(--c-ink)}
+#scResult .rr-foot{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);gap:10px}
+/* 旧网格规则把两个按钮写死到 col1/col2、row6，会把两列布局撑成多行 */
+#scResult .rr-foot .btn{grid-column:auto!important;grid-row:auto!important;height:42px;width:100%;margin:0;font-size:14px}
+
+/* 矮屏：两行提示只留「今晚刀工」那行（“昨晚去了哪”对今晚无用），
+   否则 ① 列的账目会被挤到裁切 */
+@media (max-height:470px){
+  #scResult #resCity{display:none!important}
+}
+
+@media (max-height:520px){
+  #scPick .pk-sheet{padding:9px 12px 7px;gap:6px;max-height:calc(100vh - 10px)}
+  #scPick .pk-head h2{font-size:17px}
+  #scPick .pick-goal{padding:4px 9px;font-size:11.5px}
+  #scPick .card{padding:8px 9px 7px;gap:5px}
+  #scPick .c-name{font-size:13.5px}
+  #scPick .c-meta{font-size:11.5px}
+  #scPick .c-meta span{padding:2.5px 0}
+  #scPick .c-go{padding:5px 0;font-size:12.5px}
+  #scPick .pk-foot .btn{height:30px;font-size:12px}
+  #scResult .rr-box{padding:9px 12px 8px;gap:6px;max-height:calc(100vh - 8px)}
+  #scResult .rr-col{padding:6px 9px;gap:3px}
+  #scResult .rr-row{padding:1px 0}
+  #scResult .rr-big{font-size:28px}
+  #scResult .rr-row{font-size:11.5px;padding:2px 0;line-height:1.35}
+  #scResult .rr-row.sum b{font-size:13px}
+  #scResult .rv-row{font-size:11px;line-height:1.4}
+  #scResult .rv-ttl{font-size:10.5px}
+  #scResult .res-city-tip{font-size:10.5px!important;padding:2px 7px!important;line-height:1.25!important}
+  #scResult .rr-stats>div{padding:5px 3px}
+  #scResult .rr-stats b{font-size:14px}
+  #scResult .rr-stats span{font-size:10px}
+  #scResult .rr-acts .btn{height:30px;font-size:11.5px}
+  #scResult .rr-foot .btn{height:36px;font-size:13px}
+  #scResult .rr-cmp .cmp-line{font-size:11px}
+  #scResult .rr-mid .res-goal{font-size:11.5px!important}
+}
 </style>
 
 </html>

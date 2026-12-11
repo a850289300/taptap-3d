@@ -870,12 +870,14 @@
       btn.className = 'card';
       btn.disabled = stMax < p.cost;
       btn.innerHTML =
-        '<div class="u-ic c-ic">' + icon(p.svgi) + '</div>' +
-        '<div class="c-main">' +
+        '<div class="c-head">' +
+          '<div class="u-ic c-ic">' + icon(p.svgi) + '</div>' +
           '<div class="c-name">' + p.name +
             '<span class="c-tag ' + p.tag + '">' + p.tagText + '</span>' +
             (p.rent ? '' : '<em>免租</em>') +
           '</div>' +
+        '</div>' +
+        '<div class="c-main">' +
           '<div class="c-meta">' +
             '<span>人流 <b>×' + p.traffic.toFixed(2) + '</b></span>' +
             '<span>体力 <b>-' + p.cost + '</b></span>' +
@@ -2564,7 +2566,7 @@
     if (rvb) {
       if (r.rivals && r.rivals.length) {
         rvb.classList.remove('hide');
-        rvb.innerHTML = '<div class="rv-ttl">夜市擂台 · 第 ' + r.rivalRank + ' 名' +
+        rvb.innerHTML = '<div class="rv-ttl">第 ' + r.rivalRank + ' 名' +
           (r.rivalRank === 1 ? '（街坊多塞了 6%）' : r.rivalRank === 2 ? '（多塞了 3%）' : '') + '</div>' +
           r.rivals.map(function (x, i) {
             return '<div class="rv-row' + (x.me ? ' me' : '') + '"><span>' + (i + 1) + '. ' + x.name + '</span>' +
@@ -2703,6 +2705,12 @@
       b3.textContent = '📺 赎回一半没收';
     }
     $('scResult').classList.remove('hide');
+    /* 三个广告按钮全隐藏时（没接 SDK 的预览环境），整行不要留白 */
+    var acts = $('resActs');
+    if (acts) {
+      var anyAd = [ad, b2, b3].filter(function (b) { return b && b.style.display !== 'none'; }).length > 0;
+      acts.style.display = anyAd ? '' : 'none';
+    }
     $('danger').classList.remove('on');
     refreshHud();
   }
