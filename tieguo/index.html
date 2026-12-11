@@ -1836,6 +1836,12 @@ body.fx-off .tut-hl::after{animation:none!important}
         <div class="bet" id="betPill">客流 ×1.00 · 被查没收 40%</div>
         <div class="combo hide" id="comboPill">连击 ×1.00</div>
       </div>
+      <!-- 限定菜入口：以前只藏在菜架横向滚动条的第一格，短屏/备菜时菜架还整块
+           淡出，玩家根本找不到“看广告解锁”在哪（用户反馈）。这里常驻一颗。 -->
+      <button type="button" class="lim-entry-btn hide" id="limEntry">
+        <span class="le-ico">🎁</span><span>限定菜 <b id="limEntryN">0/4</b></span>
+        <span class="le-sub" id="limEntrySub">看广告解锁</span>
+      </button>
     </div>
     <div class="top-right">
       <button type="button" class="btn-pack" id="btnPack">收摊</button>
@@ -3301,6 +3307,23 @@ body.verb-flip-mode #btnToss{display:none!important}
   #scResult .rr-cmp .cmp-line{font-size:11px}
   #scResult .rr-mid .res-goal{font-size:11.5px!important}
 }
+
+/* ===== 限定菜入口：摆摊时左栏常驻一颗金边小牌，一眼能看见“还有 0/4 没解锁” ===== */
+.lim-entry-btn{
+  pointer-events:auto;display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;
+  min-height:24px;border:1.5px solid #e0a94a;background:linear-gradient(180deg,#3a2510,#241608);color:#ffd98a;
+  font:inherit;font-size:var(--t-xs);font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4);
+  white-space:nowrap;max-width:100%;
+}
+.lim-entry-btn.hide{display:none}
+.lim-entry-btn .le-ico{font-size:14px;line-height:1}
+.lim-entry-btn b{color:#fff0c0;font-variant-numeric:tabular-nums}
+.lim-entry-btn .le-sub{font-size:10px;font-weight:700;color:rgba(255,217,138,.72)}
+.lim-entry-btn:active{transform:scale(.97)}
+/* 掏出来给新手看一次：没解锁时轻微呼吸，别做成闪到 annoying 的彩带 */
+.lim-entry-btn.pulse{animation:limPulse 1.6s ease-in-out infinite}
+@keyframes limPulse{0%,100%{box-shadow:0 4px 14px rgba(0,0,0,.4)}50%{box-shadow:0 4px 14px rgba(255,200,90,.55),0 0 0 2px rgba(255,200,90,.28)}}
+@media (max-width:520px){.lim-entry-btn .le-sub{display:none}}
 </style>
 
 </html>

@@ -205,43 +205,34 @@
     return s + '</svg>';
   }
 
-  /* 备菜气泡：贴在砧板下方（不压食材），尾巴尖朝上指着板子 */
+  /* 备菜气泡：固定贴左下（火候拉杆右边、锅沿左边）
+     历史：① 最早按砧板投影贴到板上，结果把刚切的段盖住；
+     ② 短屏改贴右侧——右侧是「💰 收」钱袋的位置，扫码实测被钱袋盖住；
+     ③ 现在统一贴左下：不让钱袋、火候拉杆、砧板（中偏右）、刷锅键任何一个跟它重叠。*/
   function prepAnchor() {
     var el = $('prepBub');
     if (!el) return;
     var vh = global.innerHeight || 600;
-    var st0 = (G.prepState && G.prepState()) || null;
-    var isLim = !!(st0 && st0.act === 'lim');
     var h = el.offsetHeight || 0;
-    /* 短屏（横屏手机 390~430px）：固定贴左侧空白台面。之前按 74% 靠底，
-       186px 高的气泡会直接把“下锅”切出屏幕（844×390 实测溢出 95px）。 */
-    var side = vh < 470;
-    if (el.classList.contains('side') !== side) el.classList.toggle('side', side);
+    if (el.classList.contains('side') !== true) el.classList.add('side');
     var scale = 1;
     if (h > 0 && h > vh - 16) scale = Math.max(0.58, (vh - 16) / h);
     var drawH = h * scale;
-    var topPx;
-    if (isLim) {
-      topPx = side ? Math.max(8, (vh - drawH) / 2 - 10) : vh * 0.74;
-    } else {
-      var p = (global.World && World.prepScreen) ? World.prepScreen() : null;
-      if (!p) { topPx = vh * 0.62; }
-      else {
-        if (!side) el.style.left = Math.max(20, Math.min(80, p.x * 100)) + '%';
-        topPx = vh * Math.max(0.30, Math.min(0.88, p.y));
-      }
-    }
-    if (side) { el.style.left = 'auto'; el.style.right = '12px'; }
-    else { el.style.left = isLim ? '50%' : el.style.left; el.style.right = 'auto'; }
+    var topPx = vh - drawH - 14;
+    el.style.left = '92px';
+    el.style.right = 'auto';
     /* 无论哪种锚点，都不允许超出屏幕（下锅按钮必须在可点区域）
        注意：top 是相对定位父层的（不是视口），所以要先把“想要的视口位置”
        换算成父层坐标，否则短屏上会整体偏移、把按钮顶到屏幕外。 */
     var want = Math.max(8, Math.min(topPx, vh - drawH - 8));
-    /* 也别压住底部菜架（大屏上 74% 会正好盖住） */
+    /* 底部菜架：只有它真的可见时才避让（备菜阶段 dock 整块淡出，盒子还在，
+       以前照样避让 → 气泡被顶到板子上，把刚拆下的蟹钳盖住了）。 */
     var shEl = $('shelf');
     if (shEl) {
       var shTop = shEl.getBoundingClientRect().top;
-      if (shTop > 40) want = Math.min(want, shTop - drawH - 8);
+      var dock = document.querySelector('.serve-dock');
+      var dockVis = dock ? +getComputedStyle(dock).opacity > 0.05 : true;
+      if (dockVis && shTop > 40) want = Math.min(want, shTop - drawH - 8);
     }
     want = Math.max(8, want);
     var par = el.offsetParent;
@@ -249,8 +240,8 @@
     var pH = par ? par.clientHeight : vh;
     var rel = Math.max(0, Math.min(want - pTop, Math.max(0, pH - drawH)));
     el.style.top = Math.round(rel) + 'px';
-    el.style.transformOrigin = '50% 0';
-    el.style.transform = (side ? 'translate(0,0)' : 'translate(-50%,0)') +
+    el.style.transformOrigin = '0 0';
+    el.style.transform = 'translate(0,0)' +
       (scale < 1 ? ' scale(' + scale.toFixed(3) + ')' : '');
   }
 
@@ -1945,6 +1936,7 @@
     }
     /* 摆摊时也重画一次：限定菜可能在限定面板里刚解锁，回到菜架得立刻看到 */
     if (p === 'serve' && paintShelf) paintShelf();
+    if (p === 'serve' && typeof paintLimEntry === 'function') paintLimEntry();
     if (p === 'result') refreshHud();
     refreshHud();
   }
@@ -3174,14 +3166,28 @@
           setTimeout(function () { float('限定菜 · 进去看广告解锁，解锁了就永久能卖', '#ffd68c', 0.6, 0.44); }, 600);
         }
       }
+      paintLimEntry();
     };
     paintShelf();
 
     /* 广告能不能用：以 Ads.state('rewarded') 为准（ready() = state==='ok'），
        卡片文案和点击路径必须读同一个判据，否则会出现“写着看广告、点了扣钱”。 */
+    var adDead = false;  /* 本轮会话里广告拉过一次失败，就不再反复弹，直接给现金按钮 */
     function limUnlockMode() {
+      if (adDead) return 'cash';
       if (!(global.Ads && typeof Ads.state === 'function')) return 'cash';
       try { return Ads.state('rewarded') === 'ok' ? 'ad' : 'cash'; } catch (e) { return 'cash'; }
+    }
+    /* 为什么不是“看广告”：要区分三种情形，不然文案会骗人——
+       no_runtime = 广告位配了但不在 TapTap 客户端里（浏览器/预览），进客户端就有；
+       no_placement = 包里真没配广告位；其余都按现金。 */
+    function limWhyCash() {
+      if (adDead) return 'no_runtime';
+      if (!(global.Ads && typeof Ads.state === 'function')) return 'no_placement';
+      var s = '';
+      try { s = Ads.state('rewarded'); } catch (e) { s = ''; }
+      if (s === 'no_runtime') return 'no_runtime';
+      return 'no_placement';
     }
 
     /* 限定面板：4 道限定菜一屏看完，行内直接“看广告解锁”。
@@ -3195,7 +3201,10 @@
       var got = G.limitedGot ? G.limitedGot() : 0;
       if ($('limCap')) {
         $('limCap').innerHTML = '已解锁 <b>' + got + '/' + list.length + '</b> · ' +
-          (adsOk ? '看一条广告解锁一道，解锁后永久进菜架' : '广告没加载，先花现钱解锁');
+          (adsOk ? '看一条广告解锁一道，解锁后永久进菜架'
+            : (limWhyCash() === 'no_runtime'
+              ? '看广告解锁：在 TapTap 客户端里打开就有（这里先用现钱也能解）'
+              : '本包没有激励广告位 · 先用现钱解锁，解锁后永久有效'));
       }
       host.innerHTML = '';
       list.forEach(function (d) {
@@ -3221,6 +3230,25 @@
       showPhase('lim');
     }
 
+    /* 摆摊左栏那颗“🎁 限定菜 0/4”：让“看广告解锁”这个入口一直看得见。
+       菜架里那张入口卡仍然保留（晚上挑菜时顺手就能点），但菜架是横向滚动的、
+       备菜阶段还会整块淡出，只靠它等于找不到。 */
+    function paintLimEntry() {
+      var btn = $('limEntry');
+      if (!btn) return;
+      var left = G.limitedLeft ? G.limitedLeft() : 0;
+      var all = G.limitedList ? G.limitedList().length : 4;
+      var got = G.limitedGot ? G.limitedGot() : 0;
+      var inServe = !$('scServe') || !$('scServe').classList.contains('hide');
+      btn.classList.toggle('hide', !(left > 0 && inServe));
+      var n = $('limEntryN');
+      if (n) n.textContent = got + '/' + all;
+      var sub = $('limEntrySub');
+      if (sub) sub.textContent = limUnlockMode() === 'ad' ? '看广告解锁' : '点开解锁';
+      btn.classList.toggle('pulse', left > 0 && got === 0);
+    }
+    if ($('limEntry')) $('limEntry').addEventListener('click', function () { openLim(); });
+
     /* 限定菜解锁：优先广告（复用 Ads.showRewarded，只有 isEnded 才发奖）；
        广告不可用（无 SDK / 未配广告位）就像现钱解锁，让这条内容在预览环境里也能测。 */
     function adUnlockDish(id, btn) {
@@ -3230,7 +3258,7 @@
       function done() {
         if (btn) btn.disabled = false;
         try { refreshHud(); refreshHome(); } catch (e) {}
-        paintShelf(); paintLim();
+        paintShelf(); paintLim(); paintLimEntry();
       }
       var pw = G.limitedPrice ? G.limitedPrice(d) : 0;
       if (limUnlockMode() !== 'ad') {
@@ -3244,6 +3272,7 @@
         onReward: function () { G.unlockLimited(id, false); done(); },
         onSkip: function () { float('看完整条才给解锁', '#ffb0a0', 0.5, 0.4); done(); },
         onFail: function () {
+          adDead = true;  /* 广告位可能属于旧包/没生效：别让玩家反复点空，直接换成现钱 */
           float('广告暂时看不了 · 可花 ¥' + pw + ' 解锁', '#ffb0a0', 0.6, 0.4);
           done();
         }

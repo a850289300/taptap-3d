@@ -814,11 +814,14 @@ var chaseZNow = 0, chaseLaneX = 1.62;
         return;
       }
       if (W.portrait) {
-        outP.set(ST.stallX + 0.92, 1.64, wz + 1.06);
-        outL.set(ST.stallX + 0.52, 1.03, wz + 0.56);
+        outP.set(ST.stallX + 1.15, 1.96, wz + 1.06);
+        outL.set(ST.stallX + 0.34, 1.02, wz + 0.44);
       } else {
-        outP.set(ST.stallX + 0.95, 1.62, wz + 1.00);
-        outL.set(ST.stallX + 0.52, 1.03, wz + 0.56);
+        /* 2026-12-11 用户反馈「锅的视角改得太近」：原来 0.85m 特写把整块砧板铺满全屏，
+           只剩一块空木头，看不出自己在摊上。退到 ~1.9m 斜俯（1024×470 扫了 8 个候选）：
+           锅在上 1/3、板在中下、左下角空出放操作气泡，顾客和夜市还能露一点。 */
+        outP.set(ST.stallX + 1.40, 2.05, wz + 1.20);
+        outL.set(ST.stallX + 0.20, 0.92, wz + 0.30);
       }
       return;
     }
