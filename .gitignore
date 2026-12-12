@@ -6,3 +6,7 @@ tieguo/_obsolete/
 .233-agent/
 assets/store/*.psd
 .run/forum/
+
+# 临时产物（测试二维码/上传回执）
+taptap-test-qr-*.png
+artifacts/
