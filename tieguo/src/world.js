@@ -1970,27 +1970,35 @@ var chaseZNow = 0, chaseLaneX = 1.62;
       }
       return best;
     },
-    /* 点砧板 = 处理一下：射线打中板子算；没打中也给一圈容差（
-       玩家实际对着板上/上方的菜和刀戳，板子本身在手机上只有几十像素） */
+    /* 点砧板 = 处理一下。判定区比板子本身大得多：
+       板子连同板上的料/刀/切好的段一起算包围盒，再外撑一圈（手机上板子只有 ~120×90px，
+       只认板子等于要求玩家“点准”，手感很差）。 */
     prepHit: function (cx, cy) {
       if (!stallParts.prepBoard || !stallParts.prep.visible || !cam || !canvas) return false;
       var r = canvas.getBoundingClientRect();
       _ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
       _ray.setFromCamera(_ndc, cam);
       if (_ray.intersectObject(stallParts.prepBoard, false).length > 0) return true;
-      /* 容差：板子四角投影的包围盒再外撑一圈，点菜面/点刀也算 */
-      var v = new T.Vector3(), minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
-      for (var i = 0; i < 4; i++) {
-        v.set(i % 2 ? 0.112 : -0.112, 0.024, i < 2 ? 0.18 : -0.18);
-        stallParts.prep.localToWorld(v);
-        v.project(cam);
-        if (v.z > 1) return false;
-        var sx = r.left + (v.x + 1) / 2 * r.width, sy = r.top + (1 - v.y) / 2 * r.height;
-        if (sx < minX) minX = sx; if (sx > maxX) maxX = sx;
-        if (sy < minY) minY = sy; if (sy > maxY) maxY = sy;
-      }
-      var pad = 20;
-      return cx >= minX - pad && cx <= maxX + pad && cy >= minY - pad * 1.9 && cy <= maxY + pad * 0.5;
+      /* 包围盒：备菜台上所有可见网格的屏幕投影（板 + 料 + 刀 + 切好的段） */
+      var v = new T.Vector3(), minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, any = false;
+      stallParts.prep.traverse(function (o) {
+        if (!o.isMesh || !o.visible || !o.geometry) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        var bb = o.geometry.boundingBox;
+        for (var i = 0; i < 8; i++) {
+          v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z);
+          o.localToWorld(v); v.project(cam);
+          if (v.z > 1) continue;
+          var sx = r.left + (v.x + 1) / 2 * r.width, sy = r.top + (1 - v.y) / 2 * r.height;
+          if (sx < minX) minX = sx; if (sx > maxX) maxX = sx;
+          if (sy < minY) minY = sy; if (sy > maxY) maxY = sy;
+          any = true;
+        }
+      });
+      if (!any) return false;
+      /* 容差随屏幕高度缩放：左右多给，上方（料和刀）多给，下方少给（别吃到菜品栏） */
+      var padX = Math.max(40, r.height * 0.13), padUp = Math.max(56, r.height * 0.20), padDn = Math.max(30, r.height * 0.09);
+      return cx >= minX - padX && cx <= maxX + padX && cy >= minY - padUp && cy <= maxY + padDn;
     },
     prepHide: function () {
       if (!stallParts.prep) return;
