@@ -148,6 +148,20 @@
     d = d || null;
     return d ? Math.round((d.base * 3) / 10) * 10 : 0;
   }
+  /* 图鉴条目统一成 { n, best }：老存档里 dex[id] 是个数字（早期只记“吃过没”），
+     新代码直接 .n++ 会在老存档上直接抛 Cannot create property 'n' on number。 */
+  function dexOf(id, create) {
+    S.dex = S.dex || {};
+    var x = S.dex[id];
+    if (typeof x === 'number') { x = { n: x, best: 0 }; S.dex[id] = x; }
+    if (!x || typeof x !== 'object') {
+      if (!create) return null;
+      x = S.dex[id] = { n: 0, best: 0 };
+    }
+    if (typeof x.n !== 'number') x.n = 0;
+    if (typeof x.best !== 'number') x.best = 0;
+    return x;
+  }
   /* 广告发奖后调这里；花钱解锁也走这里（byCash 只影响提示文案） */
   function unlockLimited(id, byCash) {
     var d = limitedDish(id);
@@ -160,8 +174,8 @@
     }
     S.limUnl = S.limUnl || {};
     S.limUnl[id] = 1;
-    S.dex = S.dex || {};
-    S.dex[id] = 1;                     // 图鉴里记一笔：吃过就算见过这个世面
+    var de = dexOf(id, true);
+    if (de.n < 1) de.n = 1;            // 图鉴里记一笔：吃过就算见过这个世面
     save();
     if (D) D.limDirty = 1;             // 让 UI 重画菜架
     try { UI.float(byCash ? ('¥' + price + ' · ' + d.name + '永久入菜架') : (d.name + ' 已解锁 · 永久入菜架'),
@@ -506,13 +520,13 @@
     { id: 'clean5', name: '零事故', desc: '连续 5 天没被巡检抓到', pay: 6000, ok: function () { return (S.cleanDays || 0) >= 5; } },
     { id: 'rich', name: '小富即安', desc: '家底过 10 万', pay: 0, ok: function () { return S.money >= 100000; } },
     { id: 'shop', name: '有店面了', desc: '盘下一间自己的店', pay: 0, ok: function () { return !!S.shop; } },
-    { id: 'squid', name: '鱿鱼杀手', desc: '铁板鱿鱼出餐 100 份', pay: 4000, ok: function () { return (S.dex.squid && S.dex.squid.n) >= 100; } },
+    { id: 'squid', name: '鱿鱼杀手', desc: '铁板鱿鱼出餐 100 份', pay: 4000, ok: function () { var x = dexOf('squid', false); return !!x && x.n >= 100; } },
     // 图鉴全神级：12 道常驻菜都做过 100 分 → 一次性大额（也是中长期钱的去处前的“回血”）
     // 限定菜不参与：它得看广告解锁，拿它当成就条件等于把成就变成广告任务
     { id: 'dexall', name: '百味封神', desc: '12 道菜全部做到神级', pay: 80000, ok: function () {
       for (var i = 0; i < DISHES.length; i++) {
         if (DISHES[i].limited) continue;
-        var x = S.dex[DISHES[i].id];
+        var x = dexOf(DISHES[i].id, false);
         if (!x || x.best < CFG.perfect) return false;
       }
       return true;
@@ -562,6 +576,9 @@
       S.won = +o.won || 0;
       S.ach = (o.ach && typeof o.ach === 'object') ? o.ach : {};
       S.dex = (o.dex && typeof o.dex === 'object') ? o.dex : {};
+      for (var dk in S.dex) {          // 老存档迁移：数字条目 → { n, best }
+        if (typeof S.dex[dk] === 'number') S.dex[dk] = { n: S.dex[dk] || 0, best: 0 };
+      }
       S.cleanDays = +o.cleanDays || 0;
       S.codes = (o.codes && typeof o.codes === 'object') ? o.codes : {};
       S.dgoalDone = +o.dgoalDone || 0;
@@ -1658,9 +1675,11 @@
     }
     // 菜谱图鉴：每道菜记次数 + 最好分数
     var dk = D.dish.id;
-    if (!S.dex[dk]) S.dex[dk] = { n: 0, best: 0 };
-    S.dex[dk].n++;
-    if (score > S.dex[dk].best) S.dex[dk].best = score;
+    (function () {
+      var de = dexOf(dk, true);
+      de.n++;
+      if (score > de.best) de.best = score;
+    })();
     D.takings += price;
 
     D.lastPlate = { dish: D.dish, score: score, price: price, stars: score >= 86 ? 5 : score >= 74 ? 4 : score >= 60 ? 3 : score >= 44 ? 2 : 1,

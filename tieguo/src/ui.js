@@ -1212,6 +1212,7 @@
       var day = S.day || 1;
       $('dexList').innerHTML = G.DISHES.map(function (d) {
         var x = (S.dex && S.dex[d.id]) || { n: 0, best: 0 };
+        if (typeof x === 'number') x = { n: x, best: 0 };   // 老存档兼容
         var locked = !d.limited && (d.unlock || 0) > day;
         if (d.limited && !(G.limitedUnlocked && G.limitedUnlocked(d.id))) {
           // 限定菜还没解锁：图鉴里给个“看广告能拿”的钩子，不报解锁天数
