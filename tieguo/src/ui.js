@@ -2023,10 +2023,16 @@
     b.classList.toggle('poor', !!(poor || spent));
   }
 
+  function speedHot(D) {
+    var so = document.querySelector('.speedo');
+    if (so) so.classList.toggle('hot', !!(D && (D.holdRide || D.sprint)));
+  }
+
   function rideTick(D) {
     var p = Math.max(0, Math.min(1, D.rideDist / G.CFG.rideLen));
     $('rideFill').style.width = (p * 100) + '%';
     $('speedNum').textContent = Math.round(D.speed * 3.6);
+    speedHot(D);
     var left = Math.max(0, (D.rideLen || G.CFG.rideLen) - D.rideDist);
     var nm = D.place ? D.place.name : '摊位';
     var dv = G.day();
@@ -2050,6 +2056,7 @@
     $('rideFill').style.width = Math.max(0, Math.min(100, D.chaserGap / G.CFG.chaseEscape * 100)) + '%';
     $('chaseNum').textContent = Math.max(0, D.chaserGap).toFixed(1);
     $('speedNum').textContent = Math.round(D.speed * 3.6);
+    speedHot(D);
     // 巷口提示：既要显示方向，也要显示还剩多少时间（不然只能乱撞）
     var h = G.chaseHint && G.chaseHint();
     var lbl = $('rideLbl');
@@ -3443,14 +3450,21 @@
       var boostOn = function (e) {
         e.preventDefault(); e.stopPropagation();
         boostBtn.classList.add('on');
+        boostBtn.textContent = '⚡ 加速中…';
+        try { if (e.pointerId != null) boostBtn.setPointerCapture(e.pointerId); } catch (err) {}
         if (G.phase() === 'chase') G.sprint(true); else G.holdRide(true);
       };
       var boostOff = function () {
         boostBtn.classList.remove('on');
+        boostBtn.textContent = G.phase() === 'chase' ? '⚡ 按住猛蹬甩开巡检' : '⚡ 按住加速';
         G.holdRide(false); G.sprint(false);
       };
       boostBtn.addEventListener('pointerdown', boostOn);
-      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+      /* 真机长按会弹系统菜单/选中文字，一弹就把按住打断——直接禁掉 */
+      boostBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      /* 真机上手一抬就没了加速 = 「按住不生效」。收紧触发：手指移到按钮外不该松手，
+         只认松手/取消/捕获丢失（pointerleave 已移除） */
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) {
         boostBtn.addEventListener(ev, boostOff);
       });
     }

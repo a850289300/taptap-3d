@@ -633,6 +633,9 @@ body.modal #hud{opacity:0;pointer-events:none}
   font-size:var(--t-xs);font-weight:600;font-variant-numeric:tabular-nums;
 }
 .speedo b{font-size:var(--t-lg);font-weight:800;color:var(--c-amber-l);margin-right:2px}
+/* 按住加速：速度表亮起来，松开就回去（不然玩家根本不知道按到了没有） */
+.speedo.hot{border-color:var(--c-amber);background:rgba(60,32,12,.9);box-shadow:0 0 0 2px rgba(255,183,77,.3),0 0 14px rgba(255,183,77,.45)}
+.speedo.hot b{color:#ffd479}
 .lanes{
   position:absolute;left:0;right:0;bottom:calc(12px + var(--safe-b));
   display:flex;justify-content:space-between;padding:0 calc(14px + var(--safe-r)) 0 calc(14px + var(--safe-l));
@@ -650,6 +653,7 @@ body.modal #hud{opacity:0;pointer-events:none}
   border:2px solid var(--c-amber-l);background:rgba(201,59,34,.92);color:var(--c-paper);
   font:inherit;font-size:var(--t-md);font-weight:800;letter-spacing:1px;cursor:pointer;
   box-shadow:0 4px 14px rgba(28,20,16,.45);touch-action:none;transition:transform .08s,background .12s;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
 }
 .btn-boost:active,.btn-boost.on{transform:translateX(-50%) scale(.96);background:var(--c-amber);color:var(--c-ink)}
 /* 加料：三个圆钮贴在右上，手指够得到又不挡视线 */

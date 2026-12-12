@@ -13,9 +13,10 @@
 
   /* ---------------------------------------------------------------- 配置 */
   var CFG = {
-    rideLen: 45,            // 骑行距离（m）：60m 每回合要 12 秒，重复感太重；45m ≈ 9 秒
+    rideLen: 42,            // 骑行距离（m）：按住加速 ≈4.6s、松手巡航 ≈10s，快慢差别一眼能看出来
     rideBase: 5.6,          // 基础速度 m/s
-    cruiseMul: 0.82,        // 自动平稳巡航速度（无需死按屏幕也能顺畅前行）
+    cruiseMul: 0.70,        // 自动平稳巡航（不按也在走，但明显比按住慢：14 vs 27 km/h）
+    holdMul: 1.35,          // 按住加速倍率：与巡航拉开近 2 倍，骑车段的「按 / 不按」一眼分得出来
     readyMin: 74, readyMax: 94, perfect: 84,   // readyMax = 起糊线：绿弧顶就是“再过就糊”的边界
     perfectLo: 80, perfectHi: 94, burnAt: 100, stirNeed: 8,   // 翻炒能推进到绿区顶为止，再往上靠火候
     beatCycle: 1.28,          // 鼓点更慢，手更跟得上
@@ -2432,7 +2433,7 @@
     if (p === 'ride') {
       var boosting = (D.boostT || 0) > 0;
       if (boosting) D.boostT -= dt;
-      var target = (D.holdRide ? 1 : CFG.cruiseMul) * CFG.rideBase * mods.speed * (boosting ? CFG.padBoost : 1);
+      var target = (D.holdRide ? CFG.holdMul : CFG.cruiseMul) * CFG.rideBase * mods.speed * (boosting ? CFG.padBoost : 1);
       D.speed += (target - D.speed) * Math.min(1, dt * 2.6);
       D.rideDist += D.speed * dt;
       roadCheck();
