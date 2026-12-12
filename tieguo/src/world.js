@@ -1114,16 +1114,21 @@ var chaseZNow = 0, chaseLaneX = 1.62;
           stallParts.prepSquid.rotation.z = hp * 0.18;
         }
       }
-      /* 限定菜动效：生蚝蓄力掀盖 / 玉米米花弹开 */
-      if (prepState.act === 'lim') {
-        if (prepState.holdOn && prepState.mat === 'oyster') {
-          var lp2 = stallParts.prepLim && stallParts.prepLim.oyster;
-          var cur2 = lp2 && (lp2.userData.list || [])[prepState.prog | 0];
-          var ch = Math.min(1, (Date.now() - prepState.holdOn) / 700);
-          prepState.charge = ch;
-          if (cur2) cur2.top.rotation.x = -1.52 * ch;
-        }
-        if (prepState.popT < 1) prepState.popT = Math.min(1, prepState.popT + dt / 0.22);
+      /* 蓄力与弹出动效：生蚝/扇贝蓄力掀盖 + 玉米米花弹开 */
+      if (prepState.holdOn && prepState.mat === 'oyster' && prepState.act === 'lim') {
+        var lp2 = stallParts.prepLim && stallParts.prepLim.oyster;
+        var cur2 = lp2 && (lp2.userData.list || [])[prepState.prog | 0];
+        var ch = Math.min(1, (Date.now() - prepState.holdOn) / 700);
+        prepState.charge = ch;
+        if (cur2) cur2.top.rotation.x = -1.52 * ch;
+      } else if (prepState.holdOn && prepState.mat === 'scallop' && stallParts.prepScallopTop) {
+        var ch2 = Math.min(1, (Date.now() - prepState.holdOn) / 520);
+        prepState.charge = ch2;
+        stallParts.prepScallopTop.rotation.z = 0.58 * ch2;
+        stallParts.prepScallopTop.position.y = 0.062 + 0.014 * ch2;
+      }
+      if (prepState.act === 'lim' && prepState.popT < 1) {
+        prepState.popT = Math.min(1, prepState.popT + dt / 0.22);
       }
       /* 过水：水面在晃、气泡往上跑（泡开时才动；捞起沥水后只剩水珠） */
       if (prepState.act === 'rinse') {
@@ -1933,12 +1938,17 @@ var chaseZNow = 0, chaseLaneX = 1.62;
     /* 生蚝“按住撕壳”的蓄力进度：on=true 开始按、false 松开。
        盖子的角度完全由按住时长决定，UI 只负责报时间 → 3D 不用猜。 */
     prepHold: function (on) {
-      if (prepState.act !== 'lim' || prepState.mat !== 'oyster') return;
+      if (prepState.mat !== 'oyster' && prepState.mat !== 'scallop') return;
       prepState.holdOn = on ? Date.now() : 0;
       if (!on) {
-        var lp = stallParts.prepLim && stallParts.prepLim.oyster;
-        var cur = lp && (lp.userData.list || [])[prepState.prog | 0];
-        if (cur) cur.top.rotation.x = -1.52 * (prepState.charge || 0);
+        if (prepState.mat === 'oyster' && prepState.act === 'lim') {
+          var lp = stallParts.prepLim && stallParts.prepLim.oyster;
+          var cur = lp && (lp.userData.list || [])[prepState.prog | 0];
+          if (cur) cur.top.rotation.x = -1.52 * (prepState.charge || 0);
+        } else if (prepState.mat === 'scallop' && stallParts.prepScallopTop && prepState.prog < 1) {
+          stallParts.prepScallopTop.rotation.z = 0;
+          stallParts.prepScallopTop.position.y = 0.062;
+        }
       }
     },
     prepFling: function () { prepState.fling = 0; },

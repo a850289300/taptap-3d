@@ -2361,9 +2361,10 @@
       bean: [{ n: 14, shape: 'strip', s: [0.070, 0.105, 0.010, 0.014, 0.012, 0.016], main: 1 },
              { n: 6, shape: 'cube', s: [0.012, 0.018, 0.008, 0.014, 0.012, 0.018], c: 0x8c5a2b },
              { n: 3, shape: 'strip', s: [0.020, 0.030, 0.006, 0.010, 0.010, 0.014], c: 0xa8201a }],
-      coldnoodle: [{ n: 8, shape: 'flat', s: [0.070, 0.105, 0.008, 0.012, 0.075, 0.110], main: 1 },
-                   { n: 3, shape: 'flat', s: [0.040, 0.060, 0.010, 0.016, 0.040, 0.058], c: 0xf2c94c },
-                   { n: 4, shape: 'cube', s: [0.014, 0.022, 0.008, 0.012, 0.014, 0.020], c: 0x4faa4a }]
+      coldnoodle: [{ n: 3, shape: 'strip', s: [0.135, 0.165, 0.022, 0.030, 0.056, 0.070], main: 1 },
+                   { n: 3, shape: 'flat', s: [0.110, 0.138, 0.008, 0.012, 0.042, 0.052], c: 0xf2c94c },
+                   { n: 4, shape: 'flat', s: [0.042, 0.062, 0.006, 0.009, 0.022, 0.032], c: 0x8f331c },
+                   { n: 5, shape: 'cube', s: [0.012, 0.018, 0.007, 0.010, 0.012, 0.018], c: 0x4faa4a }]
     };
     var foodGroups = {}, foodPieces = {};
     function regPiece(kind, mesh, x, y0, z) {
@@ -2692,8 +2693,24 @@
       film: mat({ color: 0x9a8aa0, roughness: 0.62, metalness: 0.02, transparent: true, opacity: 0.32, depthWrite: false })
     };
 
-    /* 碗 + 三态：整蛋 / 磕开（壳倒一边、黄完整）/ 打散（蛋液 + 筷子）
-       盆是真的空心：外壳（无顶盖）+ 内壁（反法线）+ 盆底，光进得去、壁上压出暗部，才有深度 */
+    /* 烤冷面三态：0 冷面皮平铺 + 旁侧蛋碗 / 1 磕蛋摊在面皮上 / 2 刷酱撒葱卷成两段 */
+    function prepSheetTex() {
+      var o = cv(128, 128), x = o.x;
+      x.fillStyle = '#ead095'; x.fillRect(0, 0, 128, 128);
+      x.strokeStyle = 'rgba(182,138,76,0.34)'; x.lineWidth = 2;
+      for (var gy = 10; gy < 128; gy += 12) {
+        x.beginPath(); x.moveTo(0, gy); x.lineTo(128, gy); x.stroke();
+      }
+      x.strokeStyle = 'rgba(255,244,214,0.40)'; x.lineWidth = 1;
+      for (var gx = 16; gx < 128; gx += 20) {
+        x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, 128); x.stroke();
+      }
+      return tex(o.c, 1, 1);
+    }
+    var sheetMat = mat({ map: prepSheetTex(), roughness: 0.62, metalness: 0.02 });
+    var sauceMat = mat({ color: 0x8f331c, roughness: 0.32, metalness: 0.04 });
+    var scallionMat = mat({ color: 0x4faa4a, roughness: 0.55, metalness: 0.02 });
+
     var prepEgg = new T.Group();
     prepEgg.position.set(0, prepBT / 2, -0.02);
     function openCyl(rt, rb, h, seg, m, y) {
@@ -2701,45 +2718,56 @@
       o.position.y = y; o.castShadow = true; o.receiveShadow = true;
       return o;
     }
-    prepEgg.add(openCyl(0.090, 0.046, 0.076, 22, prepMat2.bowl, 0.038));            // 外壁（碗形，无顶盖）
-    prepEgg.add(openCyl(0.082, 0.040, 0.070, 22, prepMat2.bowlWall, 0.036));        // 内壁（坐在里面，压出暗部）
-    prepEgg.add(cyl(0.041, 0.041, 0.007, 20, prepMat2.bowlIn, 0, 0.004, 0));        // 盆底（空腔的最深处）
-    var eggRim = new T.Mesh(new T.TorusGeometry(0.088, 0.0062, 6, 26), prepMat2.rim);
-    eggRim.rotation.x = Math.PI / 2; eggRim.position.y = 0.076;                       // 碗口一圈深蓝搪瓷边
-    prepEgg.add(eggRim);
+    var eggBowl = new T.Group();
+    eggBowl.position.set(0.095, 0, -0.068);
+    eggBowl.scale.setScalar(0.58);
+    eggBowl.add(openCyl(0.090, 0.046, 0.076, 20, prepMat2.bowl, 0.038));
+    eggBowl.add(openCyl(0.082, 0.040, 0.070, 20, prepMat2.bowlWall, 0.036));
+    eggBowl.add(cyl(0.041, 0.041, 0.007, 18, prepMat2.bowlIn, 0, 0.004, 0));
+    var eggRim = new T.Mesh(new T.TorusGeometry(0.088, 0.0062, 6, 22), prepMat2.rim);
+    eggRim.rotation.x = Math.PI / 2; eggRim.position.y = 0.076;
+    eggBowl.add(eggRim);
+    prepEgg.add(eggBowl);
+
     var eggWhole = new T.Group();
-    for (var ei = 0; ei < 2; ei++) {
-      var eg = new T.Mesh(new T.SphereGeometry(0.026, 12, 9), prepMat2.shell);
-      eg.scale.set(1, 1.16, 1);
-      eg.position.set(ei ? 0.026 : -0.028, 0.040, ei ? -0.016 : 0.018);
-      eg.rotation.set(0.15, ei * 1.1, 0.30 - ei * 0.55);
-      eggWhole.add(eg);
-    }
+    var rawSheet = box(0.185, 0.009, 0.215, sheetMat, -0.026, 0.006, 0.022);
+    rawSheet.rotation.y = 0.04;
+    eggWhole.add(rawSheet);
+    var eg0 = new T.Mesh(new T.SphereGeometry(0.022, 12, 9), prepMat2.shell);
+    eg0.scale.set(1, 1.16, 1);
+    eg0.position.set(0.095, 0.026, -0.068);
+    eg0.rotation.set(0.15, 0.6, 0.28);
+    eggWhole.add(eg0);
     prepEgg.add(eggWhole);
 
     var eggCracked = new T.Group();
     eggCracked.visible = false;
-    for (var ci = 0; ci < 2; ci++) {                                                 // 壳扣在板子两侧
-      var sh = new T.Mesh(new T.SphereGeometry(0.024, 10, 7, 0, 6.283, 0, 1.78), prepMat2.shell);
-      sh.position.set(ci ? 0.132 : -0.132, 0.008, ci ? 0.062 : 0.104);
-      sh.rotation.set(0, ci * 0.9, 0.05);
+    var midSheet = box(0.185, 0.009, 0.215, sheetMat, -0.026, 0.006, 0.022);
+    midSheet.rotation.y = 0.04;
+    eggCracked.add(midSheet);
+    eggCracked.add(cyl(0.068, 0.072, 0.005, 18, prepMat2.liquid, -0.026, 0.012, 0.022));
+    var yo0 = new T.Mesh(new T.SphereGeometry(0.020, 12, 8), prepMat2.yolk);
+    yo0.scale.set(1.1, 0.42, 1.1);
+    yo0.position.set(-0.024, 0.017, 0.018);
+    eggCracked.add(yo0);
+    for (var ci = 0; ci < 2; ci++) {
+      var sh = new T.Mesh(new T.SphereGeometry(0.018, 10, 7, 0, 6.283, 0, 1.78), prepMat2.shell);
+      sh.position.set(0.076 + ci * 0.036, 0.007, 0.016 + ci * 0.026);
+      sh.rotation.set(0, ci * 1.1, 0.08);
       eggCracked.add(sh);
-    }
-    for (var yi = 0; yi < 2; yi++) {                                                 // 两粒黄在盆底
-      var yo = new T.Mesh(new T.SphereGeometry(0.021, 12, 8), prepMat2.yolk);
-      yo.scale.set(1, 0.66, 1);
-      yo.position.set(yi ? 0.024 : -0.026, 0.019, yi ? -0.014 : 0.016);
-      eggCracked.add(yo);
     }
     prepEgg.add(eggCracked);
 
     var eggLiquid = new T.Group();
     eggLiquid.visible = false;
-    eggLiquid.add(cyl(0.062, 0.056, 0.010, 20, prepMat2.liquid, 0, 0.042, 0));      // 蛋液面（在碗深一大半处）
-    for (var ki = 0; ki < 2; ki++) {                                                  // 斜插在碗里的筷子
-      var st = box(0.008, 0.008, 0.26, prepMat2.stick, 0.014 + ki * 0.020, 0.086, 0.006);
-      st.rotation.set(-0.52, 0.10 - ki * 0.22, 0.05);
-      eggLiquid.add(st);
+    for (var ri = 0; ri < 2; ri++) {
+      var rz = ri ? 0.062 : -0.022;
+      eggLiquid.add(box(0.172, 0.024, 0.070, sheetMat, -0.026, 0.013, rz));
+      eggLiquid.add(box(0.156, 0.006, 0.056, prepMat2.liquid, -0.026, 0.027, rz));
+      eggLiquid.add(box(0.132, 0.005, 0.022, sauceMat, -0.026, 0.031, rz));
+      for (var si = 0; si < 4; si++) {
+        eggLiquid.add(box(0.011, 0.006, 0.011, scallionMat, -0.074 + si * 0.032, 0.035, rz + (si % 2 ? 0.010 : -0.010)));
+      }
     }
     prepEgg.add(eggLiquid);
     prepEgg.visible = false;

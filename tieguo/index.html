@@ -666,6 +666,8 @@ body.modal #hud{opacity:0;pointer-events:none}
 .season-btn.sc-chili{border-color:#a8332a}
 .season-btn.sc-egg{border-color:#b08a1e}
 .season-btn:disabled,.season-btn.locked{opacity:.4;cursor:not-allowed}
+.season-btn.need{border-color:#ffd86b!important;box-shadow:0 0 0 2px rgba(255,216,107,.55),0 0 12px rgba(255,196,64,.75),0 3px 0 rgba(60,40,20,.35)!important;animation:needPulse 1.1s ease-in-out infinite}
+@keyframes needPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 .order-bubble{
   position:absolute;left:calc(12px + var(--safe-l));top:calc(196px + var(--safe-t));
   min-width:196px;max-width:44%;padding:6px 10px;border-radius:12px;
@@ -938,6 +940,8 @@ body.bub-clean .pb-hint{display:none}
 .pb-pad.rapid:active,.pb-pad.rapid.hit{transform:scale(.97);background:rgba(255,210,74,.22)}
 .pb-pad.hold .pad-ring{position:absolute;left:0;bottom:0;height:4px;width:0;background:#ffd24a}
 .pb-pad.hold.on .pad-ring{animation:pbHold var(--hold,700ms) linear forwards}
+.pb-pad{touch-action:none;user-select:none;-webkit-user-select:none}
+.pb-pad.swipe.on{background:rgba(255,210,74,.20);border-color:rgba(255,210,74,.65)}
 .pb-pad.swipe .pad-film{position:absolute;left:8%;right:8%;bottom:9px;height:2px;border-radius:2px;
   background:linear-gradient(90deg,transparent,rgba(255,182,140,.85),transparent)}
 @keyframes pbHold{to{width:100%}}
@@ -3324,6 +3328,108 @@ body.verb-flip-mode #btnToss{display:none!important}
 .lim-entry-btn.pulse{animation:limPulse 1.6s ease-in-out infinite}
 @keyframes limPulse{0%,100%{box-shadow:0 4px 14px rgba(0,0,0,.4)}50%{box-shadow:0 4px 14px rgba(255,200,90,.55),0 0 0 2px rgba(255,200,90,.28)}}
 @media (max-width:520px){.lim-entry-btn .le-sub{display:none}}
+
+/* ===== 移动端 + PC 端自适应与零滚动条优化 ===== */
+*{scrollbar-width:none;-ms-overflow-style:none}
+*::-webkit-scrollbar{display:none;width:0;height:0}
+html,body{overflow:hidden!important}
+#prepBub{z-index:10065!important;transition:none!important}
+#prepBub .pb-mat svg,#prepBub .pb-mat span{pointer-events:none}
+
+/* 菜架：顾客当前点的菜优先置前，移动端紧凑防裁切 */
+#scServe .serve-dock #shelf .dish.want{order:-1}
+
+/* PC 端（>=960px）：充分利用宽屏，菜架自动双行居中不滚动，图鉴/成就/选摊一屏全览 */
+@media (min-width:960px){
+  #scServe .serve-dock{
+    max-width:min(1160px, calc(100% - 160px))!important;
+    padding:6px 10px!important;
+  }
+  #scServe .serve-dock #shelf{
+    flex-wrap:wrap!important;
+    justify-content:center!important;
+    overflow:visible!important;
+    height:auto!important;
+    gap:5px 6px!important;
+  }
+  #scServe .serve-dock #shelf .dish{
+    flex:0 0 auto!important;
+    height:32px!important;
+    padding:2px 8px!important;
+  }
+  #scBoard .box{
+    width:min(1060px, 94vw)!important;
+    max-height:min(650px, 92vh)!important;
+  }
+  #scBoard #dexList{
+    display:grid!important;
+    grid-template-columns:1fr 1fr!important;
+    gap:4px 6px!important;
+    align-content:start!important;
+    overflow:hidden!important;
+  }
+  #scBoard #dexList .dex{
+    padding:3px 6px!important;
+    min-height:0!important;
+  }
+  #scBoard #achList{
+    overflow:hidden!important;
+    gap:4px!important;
+  }
+  #scPick .pick-box{
+    max-width:min(960px, 92vw)!important;
+    overflow:hidden!important;
+  }
+  #scUp .up-box{
+    max-width:min(920px, 92vw)!important;
+  }
+  #scUp .up-list{
+    overflow:hidden!important;
+  }
+  #scCity .city-box{
+    max-width:min(980px, 92vw)!important;
+  }
+}
+
+/* 移动端横屏（<960px）：紧凑排布，图鉴双列减少溢出，菜架紧凑不遮锅 */
+@media (max-width:959px) and (orientation:landscape){
+  #scServe .serve-dock #shelf{
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    gap:4px!important;
+  }
+  #scServe .serve-dock #shelf .dish{
+    flex:0 0 auto!important;
+    padding:2px 6px!important;
+    gap:3px!important;
+  }
+  #scServe .serve-dock #shelf .dish .d-ico{
+    width:18px!important;height:18px!important;margin-right:1px!important;
+  }
+  #scServe .serve-dock #shelf .dish .d-name{font-size:10.5px!important}
+  #scServe .serve-dock #shelf .dish .d-price{font-size:10px!important}
+  #scBoard #dexList{
+    display:grid!important;
+    grid-template-columns:1fr 1fr!important;
+    gap:3px!important;
+    align-content:start!important;
+  }
+  #scBoard #dexList{
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+    overflow-x:hidden!important;
+  }
+  #scBoard #dexList .dex{
+    padding:2px 4px!important;
+    font-size:10px!important;
+    min-width:0!important;
+    overflow:hidden!important;
+  }
+  #scBoard #dexList .dex *{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #scBoard #achList .ach{
+    padding:2px 5px!important;
+    font-size:10px!important;
+  }
+}
 </style>
 
 </html>

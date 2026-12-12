@@ -66,7 +66,8 @@
     { id: 'rice', name: '铁锅炒饭', short: '炒饭', emoji: '🍚', base: 150, spec: 1, color: '#f0b429', win: 1.30, heat: 1.14, unlock: 0, spicy: 1, pref: 'egg',
       tip: '绿区最宽 · 新手首选', desc: '隔夜米下锅，火大一点才粒粒分明。' },
     { id: 'coldnoodle', name: '烤冷面', emoji: '🥞', base: 185, spec: 2, color: '#e8b862', win: 1.18, heat: 1.06, unlock: 1, spicy: 1, pref: 'egg',
-      tip: '好压 · 出餐快', desc: '一张面皮打俩蛋，火要稳。' },
+      verb: 'flip',
+      tip: '铁板翻面 · 出餐快', desc: '一张面皮摊鸡蛋刷酱，两面焦香才够味。' },
     { id: 'noodle', name: '爆炒河粉', short: '河粉', emoji: '🍜', base: 260, spec: 4, color: '#e07a3f', win: 1.00, heat: 1.00, unlock: 0, spicy: 1, pref: 'scallion',
       tip: '中庸 · 单价翻倍', desc: '河粉易断，翻锅的手要稳。' },
     { id: 'chowmein', name: '豉油炒面', emoji: '🍝', base: 300, spec: 1, color: '#d9a24e', win: 1.06, heat: 1.08, unlock: 2, spicy: 1, pref: 'scallion',
@@ -929,7 +930,7 @@
   /* 主料表：键 = 菜 id，值 = 这个名字在玩家脑子里的原料叫法 */
   var MATS = {
     rice: { name: '隔夜米', c1: '#e8dfc8', c2: '#c9bda0' },
-    coldnoodle: { name: '冷面皮', c1: '#e8c887', c2: '#c9a166', tap: ['磕蛋', '打散'] },
+    coldnoodle: { name: '冷面皮', c1: '#e8c887', c2: '#c9a166', tap: ['磕蛋摊面', '刷酱卷起'] },
     noodle: { name: '河粉', c1: '#f0e6d2', c2: '#cdbfa2', tap: ['切段'] },
     chowmein: { name: '炒面坯', c1: '#e0bd7c', c2: '#bd955c', tap: ['过水', '沥水'] },
     stinky: { name: '臭豆腐坯', c1: '#9c8459', c2: '#77603c', tap: ['切块'] },
@@ -993,13 +994,40 @@
     brain: {
       g: 'swipe', max: 3, sfx: 'wipe', ttl: '撕脑花膜', pad: '🧠', px: 46,
       steps: [], ok: '膜去净了 · 一点不腥', ng: '膜撕破了 · 腥'
+    },
+    /* 常驻菜专属手势：复用 order/rapid/hold/swipe 四套触控，3D 模型仍走各自 PREP_3D */
+    noodle: {
+      g: 'swipe', max: 2, sfx: 'wipe', ttl: '划散河粉', pad: '🍜', px: 40,
+      stepMsg: '划散一层', ok: '根根分明 · 不粘锅', ng: '还有点坨 · 容易粘'
+    },
+    chowmein: {
+      g: 'rapid', max: 4, sfx: 'soak', ttl: '抖散炒面', pad: '🍝', gap: 680,
+      steps: [], ok: '面坯松散 · 好入味', ng: '抖慢了 · 面有点坨'
+    },
+    stinky: {
+      g: 'rapid', max: 4, sfx: 'chop', ttl: '戳孔切块', pad: '🟫', gap: 680,
+      steps: [], ok: '孔戳透了 · 一炸就酥', ng: '孔没戳匀 · 汁吸不够'
+    },
+    squid: {
+      g: 'swipe', max: 2, sfx: 'wipe', ttl: '撕膜打花', pad: '🦑', px: 42,
+      stepMsg: '撕净打花', ok: '黑膜去净 · 花刀脆嫩', ng: '膜没撕净 · 口感偏韧'
+    },
+    chicken: {
+      g: 'order', max: 2, sfx: 'chop', ttl: '拍松切丁', pad: '🍗',
+      steps: ['拍松鸡肉', '斩成鸡丁'],
+      ok: '拍松斩匀 · 炸得透', ng: '没按顺序 · 肉块不匀'
+    },
+    scallop: {
+      g: 'hold', max: 1, sfx: 'wipe', ttl: '撬开贝壳', pad: '🦪', ms: 520,
+      steps: [], ok: '贝壳撬开 · 肉质饱满', ng: '壳没撬稳 · 留了碎渣'
     }
   };
-  function limPrep(dish) { return dish && dish.limited ? (LIM_PREP[dish.id] || null) : null; }
+  function limPrep(dish) { return dish ? (LIM_PREP[dish.id] || null) : null; }
   function prepAct(dish) { return dish ? (dish.limited ? 'lim' : (PREP_3D[dish.id] || null)) : null; }
   function actSpec(act, dish) {
+    var lp = limPrep(dish);
+    if (lp) return lp.max;
     if (act === 'cut') return dishSpec(dish);
-    if (act === 'lim') { var lp = limPrep(dish); return lp ? lp.max : 4; }
     return PREP_ACT[act] ? PREP_ACT[act].max : 1;
   }
   var PIECE_KNOB = {
@@ -1079,7 +1107,7 @@
     var P = D && D.prep;
     if (!P || P.step !== 'work') return null;
     var act = P.act || 'cut';
-    if (act === 'lim') return 'need';          // 限定菜走 prepLimit，不是“点一下切一刀”
+    if (act === 'lim' || limPrep(P.dish)) return 'need'; // 专属手势菜走 prepLimit，不是“点一下切一刀”
     var sp = actSpec(act, P.dish);
     /* 切类：**不受规格限制**，1→2→4→8 一路切到头为止（规格只是评分档，不是闸门）
        ——玩家想切碎就该能切碎，切太碎由 prepFinish 判“切得太碎”扣档 */
@@ -1117,7 +1145,7 @@
        ok=false → 记一次失误（顺序错 / 壳没开 / 膜撕破 / 火断了），不扣进度但扣评价 */
   function prepLimit(ok) {
     var P = D && D.prep;
-    if (!P || P.step !== 'work' || P.act !== 'lim') return null;
+    if (!P || P.step !== 'work') return null;
     var cfg = limPrep(P.dish);
     if (!cfg) return null;
     if (!ok) {
@@ -1140,7 +1168,16 @@
     }
     P.prog++; P.cuts++;
     P.lastJudge = P.prog >= cfg.max ? 'spec' : 'near';
-    try { if (global.World && World.prepSetCount) World.prepSetCount(P.prog); } catch (e) {}
+    var visProg = P.prog;
+    if (P.act === 'cut') {
+      var sp3 = dishSpec(P.dish);
+      visProg = P.prog >= cfg.max ? sp3 : Math.min(PREP_MAX_PIECES, Math.max(2, Math.pow(2, P.prog)));
+    } else if (P.act === 'rinse') {
+      visProg = P.prog >= cfg.max ? 2 : 1;
+    } else if (P.act === 'peel') {
+      visProg = P.prog >= 1 ? 1 : 0;
+    }
+    try { if (global.World && World.prepSetCount) World.prepSetCount(visProg, P.act === 'cut'); } catch (e) {}
     try { SFX.sfx(cfg.sfx || 'chop'); } catch (e) {}
     try { haptic(8); } catch (e) {}
     return P.lastJudge;
@@ -1154,15 +1191,15 @@
     var sp = actSpec(act, P.dish);
     /* 没处理完不许下锅（用户：「如果上一个菜需要切，没切就点下锅，要提示一下」）
        切类至少切一刀（2 段），其它动作至少做一次；规格不够只是扣分档，不是闸门 */
-    var need = act === 'cut' ? 2 : 1;
+    var lpN = limPrep(P.dish);
+    var need = (!lpN && act === 'cut') ? 2 : 1;
     if (Math.max(0, P.prog) < need) {
       try {
-        var lpN = limPrep(P.dish);
-        UI.float(act === 'lim' ? (lpN && lpN.g === 'hold' ? '壳还没撬开 —— 按住下面的板子'
-          : lpN && lpN.g === 'swipe' ? '膜还在 —— 在下面左右划'
-            : lpN && lpN.g === 'rapid' ? '玉米还没爆 —— 连点下面的板子'
-              : '螃蟹还没拆 —— 按顺序拆') : act === 'cut' ? '这道菜还没切 —— 点一下砧板'
-          : act === 'egg' ? '鸡蛋还没磕开 —— 点一下砧板'
+        UI.float(lpN ? (lpN.g === 'hold' ? '还没撬开 —— 按住下面的板子'
+          : lpN.g === 'swipe' ? '还没处理 —— 在下面左右划'
+            : lpN.g === 'rapid' ? '还没到位 —— 连点下面的板子'
+              : '还没处理 —— 按顺序点下面的步骤') : act === 'cut' ? '这道菜还没切 —— 点一下砧板'
+          : act === 'egg' ? '冷面还没摊蛋 —— 点一下砧板'
             : act === 'rinse' ? '这个得先过水 —— 点一下砧板'
               : '先把膜/壳处理了 —— 点一下砧板', '#ffd479', 0.5, 0.42);
       } catch (e) {}
@@ -1173,7 +1210,7 @@
     }
     var prog = Math.max(0, P.prog), hit = prog >= sp;
     var specMul, txt;
-    if (act === 'lim') {
+    if (act === 'lim' || lpN) {
       var lpc = limPrep(P.dish) || { max: 4, ok: '收拾好了', ng: '毛糙' };
       var flt = P.faults || 0;
       var full = prog >= lpc.max;
@@ -1202,7 +1239,7 @@
     /* egg / rinse / peel：进度不够就少拿一档，但永远能下锅 */
     specMul = hit ? 1.08 : (prog === 0 ? 0.90 : 0.96);
     var names = act === 'egg'
-      ? ['没打蛋 · 整的', '碎了没打散 · 煎出花', '蛋液打散 · 嫩']
+      ? ['没摊蛋 · 干面皮', '蛋摊上了 · 还没刷酱', '冷面卷好了 · 焦香']
       : (act === 'rinse'
         ? ['没泡开 · 硬的', '泡开了没沥水 · 水塌塌', '过好水 · 顺滑']
         : ['还没收拾 · 带壳带膜', '收拾干净 · 脆']);
@@ -1438,10 +1475,12 @@
     World.toss();
     // 浮字只报到「翻匀」为止：以前超过 stirNeed 还在弹「翻炒 36/38」，屏幕上永远挂着大字，
     // 玩家会以为还要继续点下去。
-    if (D.stirCount === CFG.stirNeed) UI.float('翻匀了！看火', '#8cf59a', 0.5, 0.62);
-    else if (D.stirCount < CFG.stirNeed && D.stirCount % 2 === 0) UI.float('翻炒 ' + D.stirCount, '#ffe6bd', 0.5, 0.66);
+    if (D.stirCount === CFG.stirNeed) {
+      UI.float('翻匀了！看火', '#8cf59a', 0.5, 0.62);
+      try { if (global.World && World.camKick) World.camKick(0.04, 0.10); } catch (e) {}
+    } else if (D.stirCount < CFG.stirNeed && D.stirCount % 2 === 0) UI.float('翻炒 ' + D.stirCount, '#ffe6bd', 0.5, 0.66);
     haptic(D.stirCount === CFG.stirNeed ? 18 : 7);
-    try { SFX.sfx('toss'); } catch (e) {}
+    try { SFX.sfx('toss', D.stirCount); } catch (e) {}
     return true;
   }
 

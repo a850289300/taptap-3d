@@ -42,11 +42,15 @@
   /* 限定菜备菜：四种手势各自的手感。
      面板就在砧板旁边，所以“在桘板上拆蟹 / 撬壳 / 撕膜”可以真的做成看得见的动作，
      而不是再把“点一下切一刀”换个文案。 */
-  var limTouch = { t0: 0, x0: 0, moved: 0, down: 0 };
+  var limTouch = { t0: 0, x0: 0, moved: 0, down: 0, mode: '', lastAt: 0, timer: 0 };
 
   function limAct(ok, msg, col) {
     var j = G.prepLimit(!!ok);
     if (msg && (ok || !j)) float(msg, col || (ok ? '#8cf59a' : '#ffc07a'), 0.5, 0.44);
+    try {
+      var stNow = G.prepState && G.prepState();
+      if (stNow) { paintPrep(stNow); prepKey = stNow.dish.id + '|' + stNow.step + '|' + stNow.act + '|' + stNow.prog + '|' + stNow.miss + '|' + (stNow.faults || 0); prepAnchor(); }
+    } catch (e) {}
     return j;
   }
 
@@ -60,10 +64,23 @@
     var g = st.limG || 'order';
     var sig = st.dish.id + '|' + g + '|' + (st.prog || 0) + '|' + (st.faults || 0) + '|' + (st.max || 0);
     if (body.getAttribute('data-sig') === sig) return;
+    var baseKey = st.dish.id + '|' + g;
+    if (body.getAttribute('data-base') === baseKey) {
+      body.setAttribute('data-sig', sig);
+      if (g === 'order') {
+        var btns = body.querySelectorAll('.pb-ord-i');
+        for (var oi = 0; oi < btns.length; oi++) {
+          btns[oi].classList.toggle('done', oi < (st.prog || 0));
+          btns[oi].classList.toggle('cur', oi === (st.prog || 0));
+        }
+      }
+      return;
+    }
+    body.setAttribute('data-base', baseKey);
     body.setAttribute('data-sig', sig);
     var html = '';
     if (g === 'order') {
-      /* 拆蟹：部位按顺序排开，当前该拆的那块亮着，点错就是“掰坏” */
+      /* 顺序步骤：原地切 class，不销毁重造节点，避免快速连点丢失 */
       html = '<div class="pb-ord">';
       (st.limSteps || []).forEach(function (s, i) {
         var cls = i < (st.prog || 0) ? ' done' : (i === (st.prog || 0) ? ' cur' : '');
@@ -86,10 +103,27 @@
   function bindLimPrep() {
     var body = $('pbLimBody');
     if (!body) return;
-    /* 顺序类（拆蟹）：点对部位才进一格 */
+    function clearHoldTimer() {
+      if (limTouch.timer) { clearTimeout(limTouch.timer); limTouch.timer = 0; }
+    }
+    function finishHold(auto) {
+      clearHoldTimer();
+      var st = G.prepState && G.prepState();
+      var pad = $('pbPad');
+      if (pad) pad.classList.remove('on');
+      var wasDown = limTouch.down && limTouch.mode === 'hold';
+      limTouch.down = 0; limTouch.mode = '';
+      try { if (wasDown && global.World && World.prepHold) World.prepHold(false); } catch (e2) {}
+      if (!wasDown || !st || !st.limCfg || st.limG !== 'hold') return;
+      var need = (st.limCfg && st.limCfg.ms) || 700;
+      var held = Date.now() - limTouch.t0;
+      if (auto || held >= need * 0.90) limAct(true, '壳开了');
+      else if (held > 80) { limAct(false); float('松早了 · 壳还连着', '#ffb0a0', 0.6, 0.44); }
+    }
+    /* 顺序类 / 连点 / 长按 / 左右划：统一把 move/up 绑到 window，避免滑出小框断触 */
     body.addEventListener('pointerdown', function (e) {
       var st = G.prepState && G.prepState();
-      if (!st || st.act !== 'lim') return;
+      if (!st || !st.limCfg) return;
       var ord = e.target.closest && e.target.closest('.pb-ord-i');
       if (ord) {
         e.preventDefault();
@@ -112,39 +146,43 @@
         pad.classList.remove('hit'); void pad.offsetWidth; pad.classList.add('hit');
       } else if (g === 'hold') {
         e.preventDefault();
-        limTouch.t0 = Date.now(); limTouch.down = 1;
+        clearHoldTimer();
+        limTouch.t0 = Date.now(); limTouch.down = 1; limTouch.mode = 'hold';
         pad.classList.add('on');
-        /* 3D：上盖开始跟着按住时长掀起来（G / World 都可能不在，包一下） */
+        var need = (st.limCfg && st.limCfg.ms) || 700;
+        limTouch.timer = setTimeout(function () {
+          if (limTouch.down && limTouch.mode === 'hold') finishHold(true);
+        }, need);
         try { if (global.World && World.prepHold) World.prepHold(true); } catch (e2) {}
       } else if (g === 'swipe') {
-        limTouch.x0 = e.clientX; limTouch.moved = 0; limTouch.down = 1;
+        e.preventDefault();
+        limTouch.x0 = e.clientX; limTouch.moved = 0; limTouch.down = 1; limTouch.mode = 'swipe';
+        pad.classList.add('on');
       }
     });
-    body.addEventListener('pointermove', function (e) {
+    window.addEventListener('pointermove', function (e) {
+      if (!limTouch.down || limTouch.mode !== 'swipe') return;
       var st = G.prepState && G.prepState();
-      if (!st || st.act !== 'lim' || st.limG !== 'swipe' || !limTouch.down || limTouch.moved) return;
+      if (!st || !st.limCfg || st.limG !== 'swipe') { limTouch.down = 0; limTouch.mode = ''; return; }
+      var px = Math.min(34, (st.limCfg && st.limCfg.px) || 34);
       var dx = Math.abs(e.clientX - limTouch.x0);
-      if (dx >= ((st.limCfg && st.limCfg.px) || 46)) {
+      var now = Date.now();
+      if (dx >= px && (now - (limTouch.lastAt || 0)) >= 170) {
+        limTouch.x0 = e.clientX;
+        limTouch.lastAt = now;
         limTouch.moved = 1;
-        limAct(true, '撕下一片膜');
+        limAct(true, (st.limCfg && st.limCfg.stepMsg) || '撕下一片膜');
       }
     });
-    function releaseHold() {
-      var st = G.prepState && G.prepState();
+    function releaseAll() {
+      if (!limTouch.down) return;
+      if (limTouch.mode === 'hold') { finishHold(false); return; }
+      limTouch.down = 0; limTouch.mode = '';
       var pad = $('pbPad');
       if (pad) pad.classList.remove('on');
-      var wasDown = limTouch.down;
-      limTouch.down = 0;
-      try { if (wasDown && global.World && World.prepHold) World.prepHold(false); } catch (e2) {}
-      if (!st || st.act !== 'lim' || st.limG !== 'hold') return;
-      var need = (st.limCfg && st.limCfg.ms) || 700;
-      var held = Date.now() - limTouch.t0;
-      if (held >= need * 0.92) limAct(true, '壳开了');
-      else if (held > 80) { limAct(false); float('松早了 · 壳还连着', '#ffb0a0', 0.6, 0.44); }
     }
-    body.addEventListener('pointerup', releaseHold);
-    body.addEventListener('pointercancel', releaseHold);
-    body.addEventListener('pointerleave', function () { if (limTouch.down) releaseHold(); });
+    window.addEventListener('pointerup', releaseAll);
+    window.addEventListener('pointercancel', releaseAll);
   }
 
   function matIco(k) {
@@ -157,9 +195,11 @@
         '<circle cx="10" cy="12.4" r="1.6" fill="' + b + '"/><circle cx="16" cy="11" r="1.9" fill="' + a + '"/>' +
         '<circle cx="22" cy="12.4" r="1.5" fill="' + b + '"/>';
     } else if (k === 'coldnoodle') {
-      s += '<rect x="5" y="8" width="22" height="17" rx="3" fill="' + a + '"/>' +
-        '<rect x="5" y="8" width="22" height="5" rx="2.5" fill="' + b + '"/>' +
-        '<rect x="9" y="17" width="14" height="2" rx="1" fill="' + b + '" opacity=".45"/>';
+      s += '<rect x="4" y="7" width="24" height="18" rx="3.5" fill="' + a + '"/>' +
+        '<path d="M5 12h22M5 17h22M5 21h22" stroke="' + b + '" stroke-width="1.2" opacity=".45"/>' +
+        '<ellipse cx="16" cy="16" rx="6.5" ry="4.5" fill="#f6d155" opacity=".92"/>' +
+        '<circle cx="15.5" cy="15.5" r="2.6" fill="#f39c12"/>' +
+        '<circle cx="21" cy="12.5" r="1.2" fill="#4faa4a"/><circle cx="11" cy="19.5" r="1.2" fill="#4faa4a"/>';
     } else if (k === 'noodle') {
       s += '<path d="M4 21c4-7 8-5 12-9s8 0 12-4" stroke="' + a + '" stroke-width="6" fill="none" stroke-linecap="round"/>' +
         '<path d="M4 21c4-7 8-5 12-9s8 0 12-4" stroke="' + b + '" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".5"/>';
@@ -239,6 +279,7 @@
     var pTop = par ? par.getBoundingClientRect().top : 0;
     var pH = par ? par.clientHeight : vh;
     var rel = Math.max(0, Math.min(want - pTop, Math.max(0, pH - drawH)));
+    el.style.zIndex = '10065';
     el.style.top = Math.round(rel) + 'px';
     el.style.transformOrigin = '0 0';
     el.style.transform = 'translate(0,0)' +
@@ -274,10 +315,12 @@
       pick.classList.add('hide');
       cut.classList.remove('hide');
       var prog = st.prog || 0, spec = st.spec || 4, max = st.max || 8, act = st.act || 'cut';
-      /* 限定菜：砧板上换成专属小赛道（拆蟹/爆玉米/撬蚟/撕膜），不再走“切几段” */
-      var limBox = $('pbLim');
-      if (limBox) limBox.classList.toggle('hide', act !== 'lim');
-      if (act === 'lim') {
+      /* 专属手势菜（限定菜 + 部分常驻菜）：使用对应手势面板（顺序/连点/长按/划开） */
+      var hasGesture = !!st.limCfg;
+      var limBox = $('pbLim'), dotsEl = $('pbDots');
+      if (limBox) limBox.classList.toggle('hide', !hasGesture);
+      if (dotsEl) dotsEl.classList.toggle('hide', hasGesture);
+      if (hasGesture) {
         paintLimPrep(st);
         var okL = $('btnPrepOk');
         if (okL) okL.textContent = prog >= spec ? '下锅 ✓' : '下锅';
@@ -286,10 +329,10 @@
           var gL = st.limG;
           var nx = (st.limSteps && st.limSteps[Math.min(prog, (st.limSteps || []).length - 1)]) || '';
           hintL.textContent = prog >= spec ? '已到位 · 下锅'
-            : gL === 'order' ? ('按顺序拆 · 下一步：' + nx)
-              : gL === 'rapid' ? '连点别停 · 停一拍火就断'
+            : gL === 'order' ? ('按顺序来 · 下一步：' + nx)
+              : gL === 'rapid' ? '连点别停 · 手顺更到位'
                 : gL === 'hold' ? '按住不放 · 松早了壳没开'
-                  : '左右划开 · 划够了才能撕下一片';
+                  : '左右划开 · 顺手划匀';
         }
         return;
       }
@@ -346,11 +389,11 @@
     var st = G.prepState && G.prepState();
     /* 限定菜：板子上的点击不是“切一刀” —— 连点类（玉米）直接算一下，其他只给提示，
        因为拆蟹/撬壳/撕膜靠的是顺序、按住、划开，统一成“点一下”就抹平了四种手感 */
-    if (st && st.act === 'lim') {
+    if (st && st.limCfg) {
       if (st.limG === 'rapid') { limAct(true); return; }
       float(st.limG === 'hold' ? '按住下面的板子蓄力'
-        : st.limG === 'swipe' ? '在下面左右划开膜'
-          : '按顺序点下面的部位', '#ffdf9a', 0.7, 0.44);
+        : st.limG === 'swipe' ? '在下面左右划开处理'
+          : '按顺序点下面的步骤', '#ffdf9a', 0.7, 0.44);
       return;
     }
     var act = st && st.act || 'cut';
@@ -361,13 +404,13 @@
     var n2 = st2 ? st2.prog : 0, sp2 = st2 ? st2.spec : 0;
     if (j === 'spec') {
       float(act === 'cut' ? ('正合规格 · ' + n2 + ' 段')
-        : (act === 'egg' ? '蛋液打好了' : (act === 'rinse' ? '过好水了' : '收拾干净了')), '#8cf59a', 0.5, 0.44);
+        : (act === 'egg' ? '冷面卷好了 · 可下锅' : (act === 'rinse' ? '过好水了' : '收拾干净了')), '#8cf59a', 0.5, 0.44);
     } else if (j === 'max') {
       float(act === 'cut' ? ('切到头了 · ' + n2 + ' 段') : '已经到位了', '#ffc07a', 0.5, 0.44);
     } else if (j === 'near' && act === 'cut') {
       float('切成 ' + n2 + ' 段' + (n2 > sp2 ? ' · 有点碎' : ' · 再切一刀'), '#ffdf9a', 0.5, 0.44);
     } else if (j === 'near' && act === 'egg') {
-      float('磕开了 · 再打散', '#ffdf9a', 0.5, 0.44);
+      float('蛋液摊匀了 · 再刷酱', '#ffdf9a', 0.5, 0.44);
     } else if (j === 'near' && act === 'rinse') {
       float('泡开了 · 再沥水', '#ffdf9a', 0.5, 0.44);
     } else if (j === 'cut' || j === 'near') {
@@ -389,6 +432,11 @@
       var t = e.target;
       if (t && t.closest && (t.closest('#prepBub') || t.closest('button') || t.closest('.screen'))) return;
       if (!global.World || !World.prepHit || !World.prepHit(e.clientX, e.clientY)) return;
+      if (pst.limCfg && pst.limG === 'swipe') {
+        e.preventDefault();
+        limTouch.x0 = e.clientX; limTouch.moved = 0; limTouch.down = 1; limTouch.mode = 'swipe';
+        return;
+      }
       if (prepBusy) return;
       prepBusy = 1; setTimeout(function () { prepBusy = 0; }, 45);   // 45ms:够挡手抖双击，不挡连点
       chopOnce();
@@ -404,6 +452,11 @@
         b.classList.add('bad');
         float('这单不是' + ((G.MATS[k] && G.MATS[k].name) || ''), '#ffc07a', 0.5, 0.5);
         try { SFX.sfx('tossMiss'); } catch (e2) {}
+      } else {
+        try {
+          var stP = G.prepState && G.prepState();
+          if (stP) { paintPrep(stP); prepKey = stP.dish.id + '|' + stP.step + '|' + stP.act + '|' + stP.prog + '|' + stP.miss + '|' + (stP.faults || 0); prepAnchor(); }
+        } catch (e3) {}
       }
     });
     var chop = $('btnChop');
@@ -2425,7 +2478,15 @@
         txt($('seasonCap'), '撒料 ' + used + '/3');
         var lock = D.seasonCd > 0 || used >= 3;
         // 不用 disabled：disabled 的按钮不派发 click，玩家点了没有任何反馈，会以为没撒上去
-        [].forEach.call(sr.querySelectorAll('.season-btn'), function (b) { b.classList.toggle('locked', !!lock); });
+        var frS = D.queue && D.queue[0], wtS = frS && frS.want;
+        var needChili = !!(wtS && (wtS.spicy || 0) > ((D.season && D.season.chili) || 0));
+        var needExtra = wtS && wtS.extra;
+        [].forEach.call(sr.querySelectorAll('.season-btn'), function (b) {
+          b.classList.toggle('locked', !!lock);
+          var bk = b.getAttribute('data-k');
+          var isNeed = !lock && ((bk === 'chili' && needChili) || (needExtra && bk === needExtra && !((D.season && D.season[bk]) > 0)));
+          b.classList.toggle('need', !!isNeed);
+        });
       }
     }
 

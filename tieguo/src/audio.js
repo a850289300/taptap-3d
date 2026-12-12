@@ -248,14 +248,16 @@
     },
 
     // 翻锅命中：锅铲轻刮 + 猛火窜起 + 油花爆炒「哧啦呼」，告别刺耳「噔噔噔」
-    toss: function () {
+    toss: function (step) {
+      var st = Math.max(0, Math.min(8, (step | 0)));
+      var mul = 1 + st * 0.045;
       // 1) 锅底猛火窜起（低中频气流呼一声）
       noise({ type: 'bandpass', f: 240, f2: 880, dur: 0.24, gain: 0.22, q: 0.75, attack: 0.012 });
       // 2) 热油爆香滋啦声（高频宽带瞬态）
       noise({ type: 'bandpass', f: 3400, f2: 1800, dur: 0.28, gain: 0.24, q: 0.7, attack: 0.008, delay: 0.015 });
-      // 3) 铁锅轻碰回响（柔和短促，不再尖锐）
-      tone({ type: 'triangle', f: 420, f2: 640, dur: 0.075, gain: 0.09 });
-      tone({ type: 'sine', f: 880, f2: 1046, dur: 0.09, gain: 0.07, delay: 0.025 });
+      // 3) 铁锅轻碰回响（随翻炒次数温和爬升，第 8 下清脆收尾）
+      tone({ type: 'triangle', f: 420 * mul, f2: 640 * mul, dur: 0.075, gain: 0.09 });
+      tone({ type: 'sine', f: 880 * mul, f2: 1046 * mul, dur: 0.09, gain: st >= 8 ? 0.11 : 0.07, delay: 0.025 });
     },
     tossMiss: function () {
       // 没踩准点：闷一点的锅勺磕碰 + 短滋声
