@@ -1,12 +1,29 @@
+# ===== 仓库只跟踪「能构建出成品的最小集」=====
+# 构建必需：tieguo/index.html + tieguo/src/ 里被 build.js 引用的 js + tools/ + 文档
+# 下面这些本机全部保留，只是不入库（.run 里仍有完整产物）
+
 .run/
 node_modules/
-tieguo/_obsolete/
-*.zip
-233/dist/
 .233-agent/
-assets/store/*.psd
-.run/forum/
+*.zip
 
-# 临时产物（测试二维码/上传回执）
+# 源素材（bake-textures / bake-figures / mk-rolevoice 的输入，产物已内联进 src/*.js）
+tieguo/assets/
+tieguo/_obsolete/
+
+# 美术源图与商店/运营物料
+assets/
+docs/store/
+refs/
+dist/
+233/assets/
+233/dist/
+
+# 历次换皮遗留样式，build.js 不引用
+tieguo/src/styles.css
+tieguo/src/theme-*.css
+
+# 临时产物（测试二维码 / 上传回执）
 taptap-test-qr-*.png
 artifacts/
+.run/forum/
