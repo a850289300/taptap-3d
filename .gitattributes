@@ -1,0 +1,18 @@
+# 统一换行符：仓库与检出都用 LF
+# （Windows 上 core.autocrlf=true 会把检出转成 CRLF，构建出的 index.html 会白白大 20KB，
+#   且注入的字符串里可能带上 \r）
+* text=auto eol=lf
+
+# 二进制：明确标记，避免任何换行转换
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.gif  binary
+*.mp3  binary
+*.mp4  binary
+*.wav  binary
+*.woff  binary
+*.woff2 binary
+*.ttf  binary
+*.zip  binary
